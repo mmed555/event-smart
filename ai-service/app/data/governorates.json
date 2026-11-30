@@ -1,0 +1,17 @@
+[
+  {"name": "Cairo", "name_ar": "القاهرة", "region": "GREATER_CAIRO", "keywords": ["القاهرة", "كايرو", "cairo"]},
+  {"name": "Giza", "name_ar": "الجيزة", "region": "GREATER_CAIRO", "keywords": ["الجيزة", "جيزة", "giza"]},
+  {"name": "Qalyubia", "name_ar": "القليوبية", "region": "GREATER_CAIRO", "keywords": ["القليوبية", "قليوبية", "qalyubia", "shubra el kheima"]},
+  {"name": "Alexandria", "name_ar": "الإسكندرية", "region": "ALEXANDRIA", "keywords": ["الاسكندرية", "اسكندرية", "اسكندريه", "alexandria", "alex"]},
+  {"name": "Mansoura", "name_ar": "المنصورة", "region": "DELTA", "keywords": ["المنصورة", "منصورة", "mansoura", "dakahlia"]},
+  {"name": "Tanta", "name_ar": "طنطا", "region": "DELTA", "keywords": ["طنطا", "tanta", "gharbia"]},
+  {"name": "Port Said", "name_ar": "بورسعيد", "region": "CANAL", "keywords": ["بورسعيد", "port said"]},
+  {"name": "Suez", "name_ar": "السويس", "region": "CANAL", "keywords": ["السويس", "suez"]},
+  {"name": "Ismailia", "name_ar": "الإسماعيلية", "region": "CANAL", "keywords": ["الاسماعيلية", "اسماعيلية", "ismailia"]},
+  {"name": "Hurghada", "name_ar": "الغردقة", "region": "RED_SEA", "keywords": ["الغردقة", "غردقة", "hurghada"]},
+  {"name": "Sharm El Sheikh", "name_ar": "شرم الشيخ", "region": "SINAI", "keywords": ["شرم الشيخ", "شرم", "sharm el sheikh", "sharm"]},
+  {"name": "Luxor", "name_ar": "الأقصر", "region": "UPPER_EGYPT", "keywords": ["الاقصر", "اقصر", "luxor"]},
+  {"name": "Aswan", "name_ar": "أسوان", "region": "UPPER_EGYPT", "keywords": ["اسوان", "aswan"]},
+  {"name": "Assiut", "name_ar": "أسيوط", "region": "UPPER_EGYPT", "keywords": ["اسيوط", "assiut", "asyut"]},
+  {"name": "Fayoum", "name_ar": "الفيوم", "region": "UPPER_EGYPT", "keywords": ["الفيوم", "فيوم", "fayoum"]}
+]

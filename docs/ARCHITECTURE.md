@@ -146,6 +146,9 @@ If AI is unreachable, the backend falls back to keyword/SQL filtering. No user f
 - `POST /recommend/hybrid` — Hybrid recommendation scoring
 - `POST /logistics/suggest` — Equipment and resource planning
 - `POST /rfq/match` — Vendor matching and ranking
+- `GET /health` — AI service readiness probe
+
+> Payload schemas and implemented behavior: [`docs/AI_ROADMAP.md`](./AI_ROADMAP.md) §4 / §4.5. Errors: `422` (`VALIDATION_ERROR`) for bad payloads; unexpected failures return HTTP `200` with `success=false` (`INTERNAL_ERROR`) so the backend can use its SQL fallback.
 
 ### Socket.IO Events
 - `attendance_update` — `{ eventId, checkedInCount, totalCapacity }`
