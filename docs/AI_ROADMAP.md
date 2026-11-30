@@ -518,6 +518,21 @@ ai-service/
 
 ---
 
+### 4.5 سلوك التنفيذ الفعلي وإضافات العقود (Implemented Behavior)
+
+الأمثلة أعلاه هي الأساس؛ التنفيذ في `ai-service/` يتبعها مع الإضافات التالية (كلها اختيارية للمستهلك ولا تكسر العقد):
+
+| المسار | الإضافة / القاعدة |
+|---|---|
+| **عام** | `locale` يقبل `ar` أو `en` (وتُختزل `ar-EG` إلى `ar`). أخطاء التحقق تعيد `422` بـ `error.code = VALIDATION_ERROR`. أي استثناء غير متوقع يعيد `200` بـ `success=false` و`error.code = INTERNAL_ERROR` ليتفعل الـ Fallback في الباك إند |
+| `nlp/chat` | تُدمج المحددات من كل رسائل `USER` في `history` مع الرسالة الحالية. `missing_slots` يستخدم الأسماء: `category`, `format`, `location`, `budget`, `date_range`. `budget` يُعتبر مكتملاً عند وجود `budget_max` أو `free_only=true`. `extracted_slots` يضيف `budget_min` و`free_only`، و`query_filters` يضيف `format`, `min_price`, `free_only` |
+| `nlp/chat` (المحرك الخارجي) | `AI_PROVIDER=external` + `GEMINI_API_KEY`: تُتحقق المخرجات من قوائم التصنيفات والمدن المحلية، ويُرجع للمحرك المحلي عند أي فشل |
+| `recommend/hybrid` | يقبل `locale`؛ يُحسب TF-IDF مرة واحدة لكل الطلب. `limit` بين 1 و100 (الافتراضي 10) |
+| `logistics/suggest` | كل بند يضيف `service_key` (يطابق مفاتيح الموردين مثل `AUDIO_SYSTEMS`, `LED_SCREENS`, `SECURITY`) لتحويله إلى RFQ. `event_summary` يضيف `venue_type`, `duration_days`, `total_cost_range`, `within_budget`. أسعار الوحدات **تقديرية** (EGP) في `standards.py` |
+| `rfq/match` | يُستبعد المورد غير الموثق (`verified_kyc=false`) أو الذي لا يغطي أي خدمة مطلوبة. التوفر = `0` عند `has_conflicting_bookings=true`. القرب الجغرافي: نفس المدينة `1.0`، نفس المنطقة (مثل القاهرة الكبرى) `0.6`، غير ذلك `0`. `max_budget=0` يعني بدون ميزانية (درجة محايدة `1.0`) |
+
+---
+
 ## 5. خطة العمل التنفيذية خطوة بخطوة (Step-by-Step Chronological Steps)
 
 ```mermaid
