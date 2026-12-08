@@ -1,0 +1,18 @@
+[project]
+name = "smart-event-ai-service"
+version = "1.0.0"
+description = "Smart Event AI Microservice (advisory only, /internal/v1)"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "SmartEvent_AI_Completed.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

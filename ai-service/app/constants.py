@@ -1,0 +1,93 @@
+"""Shared constants. Magic numbers, enums and weights live here, never inline."""
+
+from enum import StrEnum
+
+SERVICE_NAME = "smart-event-ai"
+SERVICE_VERSION = "1.0.0"
+API_PREFIX = "/internal/v1"
+
+SUPPORTED_LOCALES = ("ar", "en")
+DEFAULT_LOCALE = "ar"
+
+
+class AiProvider(StrEnum):
+    LOCAL = "local"
+    EXTERNAL = "external"
+
+
+class EventFormat(StrEnum):
+    IN_PERSON = "IN_PERSON"
+    ONLINE = "ONLINE"
+    HYBRID = "HYBRID"
+
+
+class ChatSender(StrEnum):
+    USER = "USER"
+    ASSISTANT = "ASSISTANT"
+
+
+class Priority(StrEnum):
+    MANDATORY = "MANDATORY"
+    RECOMMENDED = "RECOMMENDED"
+    OPTIONAL = "OPTIONAL"
+
+
+class ResourceCategory(StrEnum):
+    AUDIO_VISUAL = "AUDIO_VISUAL"
+    STAGING_LIGHTING = "STAGING_LIGHTING"
+    SECURITY = "SECURITY"
+    GATE_OPERATIONS = "GATE_OPERATIONS"
+    HOSPITALITY = "HOSPITALITY"
+    MEDIA_STREAMING = "MEDIA_STREAMING"
+
+
+class ErrorCode(StrEnum):
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+# --- NLP (AI-01 / AI-02) ---------------------------------------------------
+REQUIRED_SLOTS = ("category", "format", "location", "budget", "date_range")
+MAX_MESSAGE_LENGTH = 1000
+MAX_HISTORY_MESSAGES = 50
+WEEK_START_WEEKDAY = 0  # Monday (datetime.weekday())
+WEEKEND_WEEKDAYS = (4, 5)  # Friday, Saturday (Egypt)
+
+# --- Hybrid recommendation (AI-03) ------------------------------------------
+REC_WEIGHT_CONTENT = 0.35
+REC_WEIGHT_HISTORY = 0.30
+REC_WEIGHT_POPULARITY = 0.20
+REC_WEIGHT_URGENCY = 0.15
+REC_CATEGORY_MATCH_BONUS = 0.5
+REC_MAX_RATING = 5.0
+REC_POPULARITY_WEIGHT_RATING = 0.5
+REC_POPULARITY_WEIGHT_VIEWS = 0.25
+REC_POPULARITY_WEIGHT_BOOKINGS = 0.25
+REC_URGENCY_WINDOW_DAYS = 14
+REC_URGENCY_DECAY_DAYS = 7.0
+REC_REASON_CONTENT_THRESHOLD = 0.2
+REC_REASON_POPULARITY_THRESHOLD = 0.6
+REC_REASON_URGENCY_THRESHOLD = 0.3
+REC_MAX_CANDIDATES = 1000
+REC_DEFAULT_LIMIT = 10
+REC_MAX_LIMIT = 100
+
+# --- Vendor matching (AI-05) ------------------------------------------------
+MATCH_WEIGHT_SERVICE = 0.30
+MATCH_WEIGHT_AVAILABILITY = 0.20
+MATCH_WEIGHT_RATING = 0.15
+MATCH_WEIGHT_LOCATION = 0.15
+MATCH_WEIGHT_EXPERIENCE = 0.10
+MATCH_WEIGHT_BUDGET = 0.10
+MATCH_BAYESIAN_PRIOR_MEAN = 4.0
+MATCH_BAYESIAN_MIN_REVIEWS = 5
+MATCH_MAX_RATING = 5.0
+MATCH_EXPERIENCE_SATURATION_ORDERS = 50
+MATCH_SAME_REGION_LOCATION_SCORE = 0.6
+MATCH_UNKNOWN_RATE_BUDGET_SCORE = 0.5
+MATCH_REASON_RATING_THRESHOLD = 4.5
+MATCH_MAX_CANDIDATES = 500
+
+# --- Logistics planner (AI-04) ----------------------------------------------
+LOGISTICS_MAX_ATTENDEES = 200_000
+LOGISTICS_MAX_DURATION_DAYS = 30

@@ -1,0 +1,62 @@
+"""Contracts for POST /internal/v1/nlp/chat (AI-01 & AI-02)."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.constants import (
+    DEFAULT_LOCALE,
+    MAX_HISTORY_MESSAGES,
+    MAX_MESSAGE_LENGTH,
+    ChatSender,
+    EventFormat,
+)
+from app.schemas.common import Locale
+
+
+class ConversationMessage(BaseModel):
+    sender: ChatSender
+    text: str = Field(max_length=MAX_MESSAGE_LENGTH)
+
+
+class ChatRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=128)
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    history: list[ConversationMessage] = Field(
+        default_factory=list, max_length=MAX_HISTORY_MESSAGES
+    )
+    locale: Locale = DEFAULT_LOCALE
+
+
+class DateRange(BaseModel):
+    start: datetime
+    end: datetime
+
+
+class ExtractedSlots(BaseModel):
+    category: str | None = None
+    format: EventFormat | None = None
+    location: str | None = None
+    budget_min: float | None = Field(default=None, ge=0)
+    budget_max: float | None = Field(default=None, ge=0)
+    free_only: bool | None = None
+    date_range: DateRange | None = None
+
+
+class QueryFilters(BaseModel):
+    category_slug: str | None = None
+    format: EventFormat | None = None
+    city: str | None = None
+    min_price: float | None = None
+    max_price: float | None = None
+    free_only: bool | None = None
+    date_from: str | None = None
+    date_to: str | None = None
+
+
+class ChatResponseData(BaseModel):
+    is_complete: bool
+    missing_slots: list[str] = Field(default_factory=list)
+    extracted_slots: ExtractedSlots
+    reply_text: str
+    query_filters: QueryFilters

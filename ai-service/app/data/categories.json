@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "technology",
+    "name": "Technology",
+    "name_ar": "تكنولوجيا",
+    "keywords": ["تكنولوجيا", "تقنية", "تقني", "برمجة", "ذكاء اصطناعي", "تك", "tech", "technology", "ai", "software", "coding", "startup", "ستارت اب"]
+  },
+  {
+    "slug": "business",
+    "name": "Business",
+    "name_ar": "أعمال",
+    "keywords": ["اعمال", "بيزنس", "استثمار", "ريادة", "business", "investment", "entrepreneurship", "networking"]
+  },
+  {
+    "slug": "education",
+    "name": "Education",
+    "name_ar": "تعليم",
+    "keywords": ["تعليم", "تعليمي", "دورة", "كورس", "ورشة", "education", "course", "training", "workshop"]
+  },
+  {
+    "slug": "sports",
+    "name": "Sports",
+    "name_ar": "رياضة",
+    "keywords": ["رياضة", "رياضي", "كورة", "ماراثون", "sports", "sport", "football", "marathon"]
+  },
+  {
+    "slug": "music",
+    "name": "Music",
+    "name_ar": "موسيقى",
+    "keywords": ["موسيقى", "مزيكا", "حفلة", "حفل غنائي", "غناء", "music", "concert"]
+  },
+  {
+    "slug": "art",
+    "name": "Art",
+    "name_ar": "فن",
+    "keywords": ["فن", "فنون", "معرض فني", "رسم", "art", "arts", "exhibition", "gallery"]
+  },
+  {
+    "slug": "healthcare",
+    "name": "Healthcare",
+    "name_ar": "صحة",
+    "keywords": ["صحة", "طبي", "طب", "رعاية صحية", "healthcare", "health", "medical"]
+  }
+]
