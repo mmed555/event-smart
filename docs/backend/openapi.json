@@ -1733,6 +1733,7 @@
           "Events"
         ],
         "summary": "Search and list public events",
+        "description": "Returns frontend EventItem view models (`cat`, `left`, `img`, `venue` string, Title-Case `status`, optional `tiers`). Query accepts `date` (mapped to same-day dateFrom/dateTo) and Title-Case `format`.",
         "security": [],
         "x-auth": "public",
         "x-rate-limit": {
@@ -1792,6 +1793,15 @@
                 "ONLINE",
                 "HYBRID"
               ]
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -1869,6 +1879,7 @@
           "Events"
         ],
         "summary": "Create a new event (DRAFT)",
+        "description": "Accepts canonical fields (`categoryId`, `startAt`, `endAt`, …) or frontend EventItem-like fields (`cat`, `date`, `venue`, `img`, `left`). Response is an EventItem view model.",
         "security": [
           {
             "BearerAuth": []
@@ -1986,6 +1997,7 @@
           "Events"
         ],
         "summary": "Get event details",
+        "description": "Returns a frontend EventItem view model including tiers, agenda, speakers, and sponsors when present.",
         "security": [],
         "x-auth": "optional",
         "parameters": [
@@ -4501,6 +4513,7 @@
           "Bookings"
         ],
         "summary": "Create pending booking and reserve tickets",
+        "description": "Canonical body: `{ eventId, items:[{ ticketTypeId, quantity }] }` → PENDING booking. Frontend body: `{ eventId, tierId, quantity, attendees? }` → create+MOCK pay and return `{ booking, tickets }` with FE field names.",
         "security": [
           {
             "BearerAuth": []
@@ -4575,7 +4588,28 @@
                       "additionalProperties": false
                     }
                   },
-                  "totalAmount": {}
+                  "totalAmount": {},
+                  "confirmImmediately": {
+                    "type": "boolean"
+                  },
+                  "attendees": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
                 },
                 "required": [
                   "eventId",
@@ -5016,6 +5050,7 @@
           "Check-ins"
         ],
         "summary": "Verify signed QR ticket and check in attendee",
+        "description": "Accepts `{ token }` or frontend `{ qrToken }`. Atomic anti-replay unchanged. HTTP 200 envelope with `data.valid` and UI codes `ADMIT|DUPLICATE|INVALID|REVOKED` (domain reasons retained in `data.reason` on failure).",
         "security": [
           {
             "BearerAuth": []
