@@ -39,6 +39,7 @@ import {
 } from '../types';
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService } from '../services/eventsService';
+import { authService } from '../services/authService';
 import { IS_MOCK_FALLBACK } from '../services/apiClient';
 import {
   INITIAL_ADMIN_USERS,
@@ -143,7 +144,8 @@ interface AppContextType {
   setRole: (role: Role) => void;
   setCurrentUser: (user: UserProfile | null) => void;
   updateUserProfile: (updates: Partial<UserProfile>) => void;
-  login: (role?: Role, email?: string, name?: string) => void;
+  /** Apply a live (or mock) auth session from authService. */
+  login: (user: UserProfile) => void;
   logout: () => void;
   toggleFav: (eventId: number) => void;
   bookTickets: (
@@ -387,19 +389,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'attendee';
   });
 
-  // Authenticated User State (defaults to Ahmed Hassan unless explicitly logged out)
+  // Authenticated user: restore from storage when JWT (or mock fallback) is present.
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     const authStatus = localStorage.getItem('eviq-auth');
     if (authStatus === 'logged_out') return null;
+    const token = localStorage.getItem('eviq-jwt-token');
     const saved = localStorage.getItem('eviq-user-profile');
-    if (saved) {
+    if (saved && (token || IS_MOCK_FALLBACK)) {
       try {
-        return JSON.parse(saved);
+        return JSON.parse(saved) as UserProfile;
       } catch {
-        return DEFAULT_ATTENDEE_USER;
+        return IS_MOCK_FALLBACK ? DEFAULT_ATTENDEE_USER : null;
       }
     }
-    return DEFAULT_ATTENDEE_USER;
+    return IS_MOCK_FALLBACK ? DEFAULT_ATTENDEE_USER : null;
   });
 
   const isAuthenticated = currentUser !== null;
@@ -413,24 +416,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const login = (roleToSign: Role = 'attendee', userEmail?: string, userName?: string) => {
+  const login = (user: UserProfile) => {
     localStorage.removeItem('eviq-auth');
-    setRoleState(roleToSign);
-    const updatedUser: UserProfile = {
-      ...DEFAULT_ATTENDEE_USER,
-      name: userName || DEFAULT_ATTENDEE_USER.name,
-      email: userEmail || DEFAULT_ATTENDEE_USER.email,
-      role: roleToSign,
-    };
-    setCurrentUser(updatedUser);
-    localStorage.setItem('eviq-user-profile', JSON.stringify(updatedUser));
+    setRoleState(user.role);
+    setCurrentUser(user);
+    localStorage.setItem('eviq-user-profile', JSON.stringify(user));
   };
 
   const logout = () => {
-    localStorage.setItem('eviq-auth', 'logged_out');
-    setCurrentUser(null);
-    showToast('تم تسجيل الخروج بنجاح', 'info');
-    go('landing');
+    void authService.logout().finally(() => {
+      setCurrentUser(null);
+      setRoleState('attendee');
+      showToast('تم تسجيل الخروج بنجاح', 'info');
+      go('landing');
+    });
   };
 
   const [events, setEvents] = useState<EventItem[]>([]);

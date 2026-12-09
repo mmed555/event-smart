@@ -162,20 +162,20 @@
 
 ### 4.1 واقع المصادقة
 
-الملف: `backend/src/modules/auth/auth.service.ts`
+الملف: `backend/src/modules/auth/auth.service.ts` + `auth.presenter.ts`
 
-تسجيل الدخول يرجع:
+تسجيل الدخول/التجديد يُقدَّمان للفرونت كـ:
 
 ```ts
 {
-  accessToken: string;   // وليس "token"
+  token: string;          // عقد الفرونت (مع accessToken للتوافق)
   refreshToken: string;
-  user: { id: number; email: string; name: string; role: RoleName }; // الدور = ATTENDEE|...
+  user: PublicAuthUser;   // role = attendee|organizer|vendor|admin
 }
 ```
 
-مخطط التحقق من البريد يتوقع `{ token }` وليس `{ code }`.  
-التجديد: `POST /auth/refresh` مع `{ refreshToken }` (ناقص في الواجهة).
+`AuthView` يستدعي `authService.login` / `register` ضد `/api/v1/auth/*` (مع mock fallback عند `VITE_ENABLE_MOCK_FALLBACK≠false`).  
+التحقق من البريد يقبل `{ code }` أو `{ token }`. حسابات التجربة في الـ seed: `ahmed@attendee.eg` / `mona@techevents.eg` / `karim@soundwave.eg` / `admin@eviq.eg` بكلمة `DemoPass2026!`.
 
 ### 4.2 تعدادات Prisma (مصدر الحقيقة)
 
