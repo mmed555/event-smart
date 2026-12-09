@@ -1,9 +1,9 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
-import path from "node:path";
 import type { Server } from "node:http";
 import mariadb from "mariadb";
 import { assertSafeDemoEnv, createRng, apiFetch } from "./guard.js";
+import { docsPath } from "../lib/docsPaths.js";
 
 const demoEnv = assertSafeDemoEnv();
 
@@ -840,7 +840,7 @@ async function main() {
       body: JSON.stringify({ message: "Show me free networking events in Alexandria" }),
     });
 
-    // Write docs/demo-accounts.md
+    // Write docs/backend/demo-accounts.md
     const accountsMd = [
       "# SmartEvent Demo Accounts (`smartevent_demo`)",
       "",
@@ -872,12 +872,12 @@ async function main() {
       "",
     ].join("\n");
 
-    fs.writeFileSync(path.resolve(process.cwd(), "docs", "demo-accounts.md"), accountsMd, "utf-8");
+    fs.writeFileSync(docsPath("demo-accounts.md"), accountsMd, "utf-8");
     void rng;
 
     const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
     console.log(`\n✅ Demo database 'smartevent_demo' seeded cleanly in ${elapsed}s.`);
-    console.log("📄 Accounts written to docs/demo-accounts.md");
+    console.log("📄 Accounts written to docs/backend/demo-accounts.md");
     console.log("DEMO OK");
   } finally {
     server.close();

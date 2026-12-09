@@ -1,31 +1,37 @@
 import fs from "node:fs";
 import path from "node:path";
+import { docsPath } from "./lib/docsPaths.js";
 
-const root = process.cwd();
+const repoRoot = path.resolve(process.cwd(), "..");
 const docsToScan = [
-  "docs/defense-notes.md",
-  "README.md",
-  "docs/perf-results.md",
+  docsPath("defense-notes.md"),
+  path.resolve(process.cwd(), "README.md"),
+  docsPath("perf-results.md"),
 ];
+
+/** Display path relative to repo root for error messages. */
+function displayPath(absPath: string): string {
+  return path.relative(repoRoot, absPath).replace(/\\/g, "/");
+}
 
 let checkedCitations = 0;
 let failures = 0;
 
-// Match citations like: docs/evidence/2026-12-02/verify-bookings.txt:L1128-L1131 or docs/perf-results.md:L97
-const citationRegex = /(docs\/[A-Za-z0-9_./-]+\.(?:txt|md)):L(\d+)(?:-L(\d+))?/g;
+// Match citations like: docs/backend/evidence/2026-12-02/verify-bookings.txt:L1128-L1131
+const citationRegex = /(docs\/backend\/[A-Za-z0-9_./-]+\.(?:txt|md)):L(\d+)(?:-L(\d+))?/g;
 
 const fileCache = new Map<string, string[]>();
-function getLines(relPath: string): string[] | null {
-  if (fileCache.has(relPath)) return fileCache.get(relPath)!;
-  const full = path.resolve(root, relPath);
+function getLines(repoRelPath: string): string[] | null {
+  if (fileCache.has(repoRelPath)) return fileCache.get(repoRelPath)!;
+  const full = path.resolve(repoRoot, repoRelPath);
   if (!fs.existsSync(full)) return null;
   const lines = fs.readFileSync(full, "utf-8").split(/\r?\n/);
-  fileCache.set(relPath, lines);
+  fileCache.set(repoRelPath, lines);
   return lines;
 }
 
-for (const docRel of docsToScan) {
-  const fullDoc = path.resolve(root, docRel);
+for (const fullDoc of docsToScan) {
+  const docRel = displayPath(fullDoc);
   if (!fs.existsSync(fullDoc)) {
     console.error(`❌ Missing doc file: ${docRel}`);
     failures++;
@@ -89,7 +95,7 @@ for (const docRel of docsToScan) {
 }
 
 // Check latest SUMMARY.md sum check & quoted totals in docs
-const evidenceDir = path.resolve(root, "docs", "evidence");
+const evidenceDir = docsPath("evidence");
 if (fs.existsSync(evidenceDir)) {
   const dates = fs
     .readdirSync(evidenceDir)
@@ -99,7 +105,7 @@ if (fs.existsSync(evidenceDir)) {
     const latest = dates[dates.length - 1];
     const summaryPath = path.join(evidenceDir, latest, "SUMMARY.md");
     if (!fs.existsSync(summaryPath)) {
-      console.error(`❌ Missing SUMMARY.md in docs/evidence/${latest}/`);
+      console.error(`❌ Missing SUMMARY.md in docs/backend/evidence/${latest}/`);
       failures++;
     } else {
       const summaryLines = fs.readFileSync(summaryPath, "utf-8").split(/\r?\n/);
@@ -131,9 +137,9 @@ if (fs.existsSync(evidenceDir)) {
       }
 
       // Verify any quoted grand totals or suite counts in docs match latest SUMMARY.md
-      const docsWithTotals = [...docsToScan, "docs/traceability.md"];
-      for (const docRel of docsWithTotals) {
-        const fullDoc = path.resolve(root, docRel);
+      const docsWithTotals = [...docsToScan, docsPath("traceability.md")];
+      for (const fullDoc of docsWithTotals) {
+        const docRel = displayPath(fullDoc);
         if (!fs.existsSync(fullDoc)) continue;
         const lines = fs.readFileSync(fullDoc, "utf-8").split(/\r?\n/);
         for (let i = 0; i < lines.length; i++) {
@@ -168,4 +174,3 @@ if (failures > 0) {
   process.exit(1);
 }
 console.log("✅ PASS: All citations and SUMMARY.md totals are valid.");
-

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import { flushAndSetExitCode } from "./lib/exit.js";
+import { docsPath } from "./lib/docsPaths.js";
 
 function loadVerifySuitesFromPackageJson(): string[] {
   const pkgPath = path.resolve(process.cwd(), "package.json");
@@ -104,7 +105,7 @@ function grepLines(text: string, pattern: RegExp): string[] {
 
 async function main() {
   const utcDate = new Date().toISOString().slice(0, 10);
-  const outDir = path.resolve(process.cwd(), "docs", "evidence", utcDate);
+  const outDir = docsPath("evidence", utcDate);
   fs.mkdirSync(outDir, { recursive: true });
 
   const envSecrets = loadEnvSecrets();
@@ -244,7 +245,7 @@ async function main() {
   }
   fs.writeFileSync(path.join(outDir, "SUMMARY.md"), summaryContent, "utf-8");
 
-  console.log(`\n✅ Evidence pack written to docs/evidence/${utcDate}/`);
+  console.log(`\n✅ Evidence pack written to docs/backend/evidence/${utcDate}/`);
   console.log(`Grand Total: PASS=${totalPass}, FAIL=${totalFail}`);
 
   await flushAndSetExitCode(counts.some((c) => c.exitCode !== 0) || totalFail > 0 ? 1 : 0);

@@ -1,6 +1,6 @@
 # SmartEvent Backend — Requirements Traceability Matrix
 
-Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJECTS/smartevent-backend/docs/phase1.md) against [docs/openapi.json](file:///media/prof/New%20Volume/02_Projects/PROJECTS/smartevent-backend/docs/openapi.json), [prisma/schema.prisma](file:///media/prof/New%20Volume/02_Projects/PROJECTS/smartevent-backend/prisma/schema.prisma), and `scripts/verify-*.ts`.
+Generated from [docs/backend/phase1.md](./phase1.md) against [docs/backend/openapi.json](./openapi.json), [prisma/schema.prisma](../../backend/prisma/schema.prisma), and `scripts/verify-*.ts`.
 
 ---
 
@@ -54,9 +54,9 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 | `NFR-01` | Security (Argon2, JWT, RBAC, TLS/CORS/headers) | `DONE` | `POST /api/v1/auth/login`, `GET /api/v1/admin/ping` | `scripts/verify-security.ts` :: `"Valid production configuration passes validateEnv"` | Argon2id password hashing, Helmet, strict CORS, production secret validation. |
 | `NFR-02` | API Rate Limiting | `DONE` | `POST /api/v1/auth/login`, `POST /api/v1/bookings/{id}/pay`, `GET /api/v1/events`, `POST /api/v1/ai/chat`, `POST /api/v1/checkins/verify` | `scripts/verify-docs.ts` :: `"rate-limited routes match code constants"` | Enforced on auth (10/15m), pay (10/m), search (120/m), AI chat (20/m), check-in (120/m). |
 | `NFR-03` | Anti-fraud ticket & replay protection | `DONE` | `POST /api/v1/checkins/verify`, `checkins`, `qr_tickets` | `scripts/verify-checkin.ts` :: `"Token signed with wrong secret rejected with 400 FORGED"` | Atomic conditional update + unique constraint on `checkins.ticket_id`. |
-| `NFR-04` | Performance (< 200ms API, < 1s QR verify) | `DONE` | `GET /api/v1/events`, `GET /api/v1/admin/analytics`, `POST /api/v1/checkins/verify` | `scripts/verify-checkin.ts` :: `"Ticket status marked as USED in database"` | All 20 benchmarked endpoints pass in `docs/perf-results.md` (50k-200k rows). |
+| `NFR-04` | Performance (< 200ms API, < 1s QR verify) | `DONE` | `GET /api/v1/events`, `GET /api/v1/admin/analytics`, `POST /api/v1/checkins/verify` | `scripts/verify-checkin.ts` :: `"Ticket status marked as USED in database"` | All 20 benchmarked endpoints pass in `docs/backend/perf-results.md` (50k-200k rows). |
 | `NFR-05` | Real-time Socket.IO availability | `DONE` | `GET /api/v1/organizer/events/{id}/attendance`, `GET /api/v1/notifications` | `scripts/verify-notifications.ts` :: `"GET /users/me/notification-preferences returns 200"` | JWT-authenticated Socket.IO rooms for notifications and gate attendance. |
-| `NFR-06` | Clean modular monolith + AI microservice | `PARTIAL` | `POST /api/v1/ai/chat`, `GET /api/v1/ai/recommendations` | `scripts/verify-ai.ts` :: `"docs/ai-contract.schemas.json is completely up-to-date with code definitions"` | Modular monolith complete; AI microservice is a deterministic TS stub (`ai-stub/server.ts`), not Python FastAPI. |
+| `NFR-06` | Clean modular monolith + AI microservice | `PARTIAL` | `POST /api/v1/ai/chat`, `GET /api/v1/ai/recommendations` | `scripts/verify-ai.ts` :: `"docs/backend/ai-contract.schemas.json is completely up-to-date with code definitions"` | Modular monolith complete; AI microservice is a deterministic TS stub (`ai-stub/server.ts`), not Python FastAPI. |
 | `NFR-07` | 3NF relational DB with FKs and indexes | `DONE` | `users`, `events`, `bookings`, `tickets`, `payments` | `scripts/verify-events.ts` :: `"Health check returns up"` | 33+ tables in MariaDB 10.4 with FK constraints and composite indexes. |
 | `NFR-08` | WCAG 2.1 & UI/UX responsiveness | `NOT_BACKEND` | — | — | Frontend UI concern. |
 | `NFR-09` | AI resilience & deterministic fallback mode | `DONE` | `POST /api/v1/ai/chat`, `GET /api/v1/ai/recommendations`, `POST /api/v1/ai/logistics/suggest`, `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/smoke-built.ts` :: `"Server started and /api/v1/health responds 200 OK when AI_SERVICE_URL points at a closed port"` | Circuit breaker + in-process deterministic fallback on timeout/5xx/unreachable. |
@@ -64,7 +64,7 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 | `AI-02` | Intent & slot extraction | `PARTIAL` | `POST /api/v1/ai/chat`, `ai_messages` | `scripts/verify-ai.ts` :: `"nlpChatRequestSchema rejects empty message"` | Deterministic bilingual slot extraction in stub & fallback. |
 | `AI-03` | Hybrid recommendation engine | `PARTIAL` | `GET /api/v1/ai/recommendations`, `ai_recommendations` | `scripts/verify-ai.ts` :: `"recommendHybridRequestSchema accepts valid payload"` | Deterministic scoring in stub & fallback; logs to `ai_recommendations`. |
 | `AI-04` | AI logistics planner | `PARTIAL` | `POST /api/v1/ai/logistics/suggest` | `scripts/verify-ai.ts` :: `"logisticsSuggestRequestSchema accepts valid payload"` | Deterministic equipment/budget checklist in stub & fallback. |
-| `AI-05` | AI vendor matching engine | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/ai-contract.schemas.json exists"` | 6-factor scoring contract implemented in stub & fallback. |
+| `AI-05` | AI vendor matching engine | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/backend/ai-contract.schemas.json exists"` | 6-factor scoring contract implemented in stub & fallback. |
 
 ---
 
@@ -89,7 +89,7 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 | `US-O03` | Submit event for admin approval | `DONE` | `POST /api/v1/events/{id}/submit`, `POST /api/v1/events/{id}/publish` | `scripts/verify-events.ts` :: `"DRAFT -> publish directly returns 409 INVALID_STATE_TRANSITION"` | Covered by FR-E04. |
 | `US-O04` | Use AI Logistics Planner | `PARTIAL` | `POST /api/v1/ai/logistics/suggest` | `scripts/verify-ai.ts` :: `"logisticsSuggestRequestSchema accepts valid payload"` | Uses stub/fallback AI service. |
 | `US-O05` | Create and broadcast RFQs | `DONE` | `POST /api/v1/rfq`, `GET /api/v1/rfq` | `scripts/verify-marketplace.ts` :: `"Organizer creates RFQ successfully (Status 201)"` | Covered by FR-M03. |
-| `US-O06` | View AI-ranked vendor matches | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/ai-contract.schemas.json is completely up-to-date with code definitions"` | Uses stub/fallback AI service. |
+| `US-O06` | View AI-ranked vendor matches | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/backend/ai-contract.schemas.json is completely up-to-date with code definitions"` | Uses stub/fallback AI service. |
 | `US-O07` | Compare quotations and award contract | `DONE` | `GET /api/v1/rfq/{id}/quotations`, `PATCH /api/v1/rfq/{id}/select-vendor` | `scripts/verify-marketplace.ts` :: `"Organizer compares quotations sorted by price (Status 200)"` | Covered by FR-M06. |
 | `US-O08` | Manage and track service orders | `DONE` | `GET /api/v1/service-orders`, `GET /api/v1/service-orders/{id}`, `PATCH /api/v1/service-orders/{id}/status` | `scripts/verify-marketplace.ts` :: `"Comparison view shows 2 non-withdrawn quotations"` | Covered by FR-M07. |
 | `US-O09` | Scan QR tickets at gate | `DONE` | `POST /api/v1/checkins/verify` | `scripts/verify-checkin.ts` :: `"Ticket status marked as USED in database"` | Backend verification API complete; camera UI is frontend. |
@@ -206,7 +206,7 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 | `EP-43` | Internal AI `POST /nlp/chat` | `PARTIAL` | `POST /api/v1/ai/chat` | `scripts/verify-ai.ts` :: `"nlpChatRequestSchema accepts valid payload"` | Publicly exposed at `/api/v1/ai/chat`; internal contract served by `ai-stub/server.ts`. |
 | `EP-44` | Internal AI `POST /recommend/hybrid` | `PARTIAL` | `GET /api/v1/ai/recommendations` | `scripts/verify-ai.ts` :: `"recommendHybridRequestSchema accepts valid payload"` | Internal contract served by `ai-stub/server.ts` + TS fallback. |
 | `EP-45` | Internal AI `POST /logistics/suggest` | `PARTIAL` | `POST /api/v1/ai/logistics/suggest` | `scripts/verify-ai.ts` :: `"logisticsSuggestRequestSchema accepts valid payload"` | Internal contract served by `ai-stub/server.ts` + TS fallback. |
-| `EP-46` | Internal AI `POST /rfq/match` | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/ai-contract.schemas.json is completely up-to-date with code definitions"` | Internal contract served by `ai-stub/server.ts` + TS fallback. |
+| `EP-46` | Internal AI `POST /rfq/match` | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/backend/ai-contract.schemas.json is completely up-to-date with code definitions"` | Internal contract served by `ai-stub/server.ts` + TS fallback. |
 
 ---
 
@@ -247,7 +247,7 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 | `O16` | Vendor Public Profile | `DONE` | `GET /api/v1/companies/{id}`, `GET /api/v1/companies/{id}/reviews` | `scripts/verify-vendors.ts` :: `"GET /companies returns only VERIFIED companies"` | Verified companies public; portfolio gallery is frontend. |
 | `O17` | Create RFQ | `DONE` | `POST /api/v1/rfq` | `scripts/verify-marketplace.ts` :: `"Organizer creates RFQ successfully (Status 201)"` | Full validation & deadline checks. |
 | `O18` | RFQ Details & Tracking | `DONE` | `GET /api/v1/rfq/{id}`, `PATCH /api/v1/rfq/{id}`, `POST /api/v1/rfq/{id}/close` | `scripts/verify-marketplace.ts` :: `"New RFQ has status OPEN"` | Tracks status & quotation count. |
-| `O19` | AI Vendor Matches | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/ai-contract.schemas.json exists"` | Backed by deterministic AI stub/fallback. |
+| `O19` | AI Vendor Matches | `PARTIAL` | `GET /api/v1/rfq/{id}/vendor-matches` | `scripts/verify-ai.ts` :: `"docs/backend/ai-contract.schemas.json exists"` | Backed by deterministic AI stub/fallback. |
 | `O20` | Quotations Comparison | `DONE` | `GET /api/v1/rfq/{id}/quotations` | `scripts/verify-marketplace.ts` :: `"Organizer compares quotations sorted by price (Status 200)"` | Sortable by price/deliveryDays. |
 | `O21` | Quotation Details View | `DONE` | `GET /api/v1/rfq/{id}/quotations`, `PATCH /api/v1/rfq/{id}/select-vendor` | `scripts/verify-marketplace.ts` :: `"Comparison view shows 2 non-withdrawn quotations"` | Awarding creates contract & service order. |
 | `O22` | Service Orders Hub | `DONE` | `GET /api/v1/service-orders` | `scripts/verify-marketplace.ts` :: `"Comparison view shows 2 non-withdrawn quotations"` | Filterable by status. |
@@ -298,7 +298,7 @@ Generated from [docs/phase1.md](file:///media/prof/New%20Volume/02_Projects/PROJ
 ## 7. Gaps (All Non-DONE Rows, Grouped by Defense Importance)
 
 ### Tier 1 — High Defense Importance (Core Architecture / AI / Payments / Notifications)
-- **`AI-01`..`AI-05`, `NFR-06`, `EP-43`..`EP-46`, `US-A04`, `US-A05`, `US-O04`, `US-O06`, `A03`, `A04`, `O13`, `O14`, `O19` (`PARTIAL`)**: The internal AI HTTP contract (`docs/ai-contract.md`), circuit breaker (`aiClient.ts`), and in-process fallback (`src/modules/ai/fallback/`) are fully implemented and tested, while the external service is a deterministic TypeScript stub (`ai-stub/server.ts`) rather than a Python FastAPI + LLM service.
+- **`AI-01`..`AI-05`, `NFR-06`, `EP-43`..`EP-46`, `US-A04`, `US-A05`, `US-O04`, `US-O06`, `A03`, `A04`, `O13`, `O14`, `O19` (`PARTIAL`)**: The internal AI HTTP contract (`docs/backend/ai-contract.md`), circuit breaker (`aiClient.ts`), and in-process fallback (`src/modules/ai/fallback/`) are fully implemented and tested, while the external service is a deterministic TypeScript stub (`ai-stub/server.ts`) rather than a Python FastAPI + LLM service.
 - **`FR-T02` (`PARTIAL`)**: `MockGateway` (`PaymentProvider.MOCK`) handles bookings, failures, and refunds; `PaymentProvider.STRIPE` has no live Stripe SDK adapter.
 - **`FR-A06`, `FR-I03`, `US-A12` (`PARTIAL`)**: In-app notifications, Socket.IO pushes, and user preferences work; `SmtpMailerStub` falls back to `ConsoleMailer` and no SMS provider is wired for `sms_enabled`.
 

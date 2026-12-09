@@ -3,6 +3,7 @@ process.env.AI_STUB_MODE_PASSTHROUGH = "true";
 
 import type { Server } from "node:http";
 import { closeHttpServer, flushAndSetExitCode } from "./lib/exit.js";
+import { docsPath } from "./lib/docsPaths.js";
 import fs from "node:fs";
 import path from "node:path";
 import { app } from "../src/app.js";
@@ -249,14 +250,14 @@ async function run() {
   // ===========================================================================
   console.log("\n--- Section 1: AI Contract & Schema Freshness ---");
 
-  const schemaFile = path.resolve(process.cwd(), "docs/ai-contract.schemas.json");
-  assert(fs.existsSync(schemaFile), "docs/ai-contract.schemas.json exists");
+  const schemaFile = docsPath("ai-contract.schemas.json");
+  assert(fs.existsSync(schemaFile), "docs/backend/ai-contract.schemas.json exists");
 
   const diskSchemas = fs.readFileSync(schemaFile, "utf-8");
   const freshSchemas = generateContractSchemasJson();
   assert(
     diskSchemas === freshSchemas,
-    "docs/ai-contract.schemas.json is completely up-to-date with code definitions"
+    "docs/backend/ai-contract.schemas.json is completely up-to-date with code definitions"
   );
 
   // Zod contract validations

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Server } from "node:http";
 import { closeHttpServer, flushAndSetExitCode } from "./lib/exit.js";
+import { docsPath } from "./lib/docsPaths.js";
 import { validate as validateOpenApi } from "@readme/openapi-parser";
 import { app } from "../src/app.js";
 import { SOCKET_EVENTS, SOCKET_PATH } from "../src/realtime/events.js";
@@ -79,8 +80,8 @@ async function run() {
 
   const spec = buildOpenApiSpec();
 
-  // Keep docs/openapi.json in sync
-  const outPath = path.resolve(process.cwd(), "docs", "openapi.json");
+  // Keep docs/backend/openapi.json in sync
+  const outPath = docsPath("openapi.json");
   fs.writeFileSync(outPath, JSON.stringify(spec, null, 2) + "\n", "utf-8");
 
   // -------------------------------------------------------------------------

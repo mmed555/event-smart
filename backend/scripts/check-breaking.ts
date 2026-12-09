@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import path from "node:path";
 import { flushAndSetExitCode } from "./lib/exit.js";
+import { docsPath } from "./lib/docsPaths.js";
 
 export interface AllowlistEntry {
   path: string;
@@ -385,10 +385,9 @@ function runSelfTests(): { passed: number; failed: number } {
 }
 
 async function main() {
-  const root = process.cwd();
-  const baselinePath = path.resolve(root, "docs", "openapi.baseline.json");
-  const currentPath = path.resolve(root, "docs", "openapi.json");
-  const allowlistPath = path.resolve(root, "docs", "api-breaking-allowlist.json");
+  const baselinePath = docsPath("openapi.baseline.json");
+  const currentPath = docsPath("openapi.json");
+  const allowlistPath = docsPath("api-breaking-allowlist.json");
 
   console.log("==================================================");
   console.log("SmartEvent - OpenAPI Breaking-Change Checker");
@@ -399,7 +398,7 @@ async function main() {
   let failed = self.failed;
 
   if (!fs.existsSync(baselinePath) || !fs.existsSync(currentPath)) {
-    console.error("  ❌ FAIL: Missing docs/openapi.baseline.json or docs/openapi.json");
+    console.error("  ❌ FAIL: Missing docs/backend/openapi.baseline.json or docs/backend/openapi.json");
     failed++;
   } else {
     const baseSpec = JSON.parse(fs.readFileSync(baselinePath, "utf-8"));
@@ -411,7 +410,7 @@ async function main() {
     const issues = diffOpenApiSpecs(baseSpec, currSpec, allowlist);
     if (issues.length === 0) {
       passed++;
-      console.log("  ✅ PASS: Zero breaking OpenAPI changes against docs/openapi.baseline.json");
+      console.log("  ✅ PASS: Zero breaking OpenAPI changes against docs/backend/openapi.baseline.json");
     } else {
       failed += issues.length;
       for (const issue of issues) {

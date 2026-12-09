@@ -256,7 +256,7 @@ export function buildOpenApiSpec() {
         `- Organizers/Admins may emit \`${SOCKET_EVENTS.JOIN_EVENT}\` (\`{ eventId }\`, ack \`{ success, error? }\`) to join room \`event:<id>\` and receive live \`${SOCKET_EVENTS.ATTENDANCE_UPDATE}\` events (\`{ eventId, checkedInCount, totalCapacity }\`).`,
         "",
         "### Internal AI Microservice Contract",
-        "See `docs/ai-contract.md` and `docs/ai-contract.schemas.json` for the internal FastAPI/stub contract.",
+        "See `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI/stub contract.",
       ].join("\n"),
     },
     servers: [{ url: "/api/v1", description: "SmartEvent API v1" }],
