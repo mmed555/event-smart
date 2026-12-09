@@ -89,6 +89,29 @@ def chat_with_user(
     else:
         reply = translate("chat_complete", request.locale)
 
+    role = (request.user_role or "ATTENDEE").upper()
+    if role == "ORGANIZER":
+        prefix = (
+            "وضع المنظم: أقدر أساعدك في التخطيط واللوجستيات لفعالياتك. "
+            if request.locale == "ar"
+            else "Organizer mode: I can help plan logistics for your events. "
+        )
+        reply = prefix + reply
+    elif role == "VENDOR":
+        prefix = (
+            "وضع المورد: أقدر أساعدك حول الكتالوج وطلبات التسعير. "
+            if request.locale == "ar"
+            else "Vendor mode: I can help with catalog and RFQ guidance. "
+        )
+        reply = prefix + reply
+    elif role == "ADMIN":
+        prefix = (
+            "وضع الإدارة: أقدر ألخص تقارير التشغيل ضمن صلاحياتك. "
+            if request.locale == "ar"
+            else "Admin mode: I can summarize ops reports within your permissions. "
+        )
+        reply = prefix + reply
+
     return ChatResponseData(
         is_complete=not missing,
         missing_slots=missing,

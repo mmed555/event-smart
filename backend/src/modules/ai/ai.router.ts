@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { authenticate } from "../../common/middleware/authenticate.js";
+import type { RequestHandler } from "express";
+import { authenticate, optionalAuthenticate } from "../../common/middleware/authenticate.js";
 import { requirePermission } from "../../common/middleware/rbac.js";
 import { chatRateLimiter } from "../../common/middleware/rateLimiter.js";
 import {
@@ -14,19 +15,32 @@ import {
 
 export const aiRouter = Router();
 
+/** Guests may chat as ATTENDEE; authenticated callers still need `ai.chat`. */
+const requireAiChatIfAuthenticated: RequestHandler = (req, res, next) => {
+  if (!req.user) {
+    next();
+    return;
+  }
+  void requirePermission("ai.chat")(req, res, next);
+};
+
+// 1. Public discovery chat (optional JWT). Guests → ATTENDEE. Role never trusted from body.
+aiRouter.post(
+  "/chat",
+  optionalAuthenticate,
+  requireAiChatIfAuthenticated,
+  chatRateLimiter,
+  chatHandler
+);
+
+// 2–4 remain authenticated (history / recs / logistics)
 aiRouter.use(authenticate);
 
-// 1. Natural Language Event Discovery (Chat)
-aiRouter.post("/chat", requirePermission("bookings.create"), chatRateLimiter, chatHandler);
+aiRouter.get("/conversations", requirePermission("ai.chat"), listConversationsHandler);
+aiRouter.get("/conversations/:id", requirePermission("ai.chat"), getConversationHandler);
+aiRouter.post("/conversations/:id/close", requirePermission("ai.chat"), closeConversationHandler);
+aiRouter.delete("/conversations/:id", requirePermission("ai.chat"), deleteConversationHandler);
 
-// 2. Conversation Management
-aiRouter.get("/conversations", requirePermission("bookings.create"), listConversationsHandler);
-aiRouter.get("/conversations/:id", requirePermission("bookings.create"), getConversationHandler);
-aiRouter.post("/conversations/:id/close", requirePermission("bookings.create"), closeConversationHandler);
-aiRouter.delete("/conversations/:id", requirePermission("bookings.create"), deleteConversationHandler);
+aiRouter.get("/recommendations", requirePermission("ai.chat"), getRecommendationsHandler);
 
-// 3. Personalized Recommendations
-aiRouter.get("/recommendations", requirePermission("bookings.create"), getRecommendationsHandler);
-
-// 4. Logistics Planner
 aiRouter.post("/logistics/suggest", requirePermission("events.create"), suggestLogisticsHandler);

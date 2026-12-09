@@ -181,25 +181,26 @@ async function main() {
     { id: 38, module: "admin", slug: "admin.kyc.review", description: "Approve, reject or request revision of vendor KYC" },
     { id: 39, module: "admin", slug: "admin.roles.manage", description: "Manage roles and permission assignments" },
     { id: 40, module: "admin", slug: "admin.reports.view", description: "View and export platform reports" },
+    { id: 41, module: "ai", slug: "ai.chat", description: "Use the role-scoped conversational AI assistant" },
   ];
   await prisma.permission.createMany({ data: PERMISSIONS });
 
   const slugToId = new Map(PERMISSIONS.map((p) => [p.slug, p.id]));
   const rolePermMap: Record<number, string[]> = {
     1: [
-      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update",
+      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update", "ai.chat",
       "events.view", "bookings.create", "bookings.view_own", "bookings.cancel_own",
       "bookings.tickets.view", "reviews.create", "reviews.update_own",
     ],
     2: [
-      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update",
+      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update", "ai.chat",
       "events.view", "events.create", "events.update", "events.delete", "events.submit",
       "events.analytics.view", "bookings.view_event", "checkins.verify", "checkins.view",
       "rfq.create", "rfq.view_own", "quotations.view_received", "quotations.accept",
       "catalog.view", "orders.create", "orders.view_own", "reviews.create", "reviews.update_own", "reviews.reply",
     ],
     3: [
-      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update",
+      "auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update", "ai.chat",
       "rfq.view_open", "quotations.submit", "quotations.view_own", "catalog.view",
       "catalog.manage", "orders.view_own", "orders.manage", "kyc.submit", "reviews.reply",
     ],

@@ -21,7 +21,13 @@ function getStubMode(req: Request): string | undefined {
 
 export async function chatHandler(req: Request, res: Response) {
   const input = chatInputSchema.parse(req.body);
-  const result = await aiService.chat(req.user!.id, input, getStubMode(req));
+  // Unauthenticated callers are treated as ATTENDEE discovery guests.
+  const result = await aiService.chat(
+    req.user?.id,
+    input,
+    getStubMode(req),
+    req.user?.role ?? "ATTENDEE"
+  );
   res.status(200).json(ok(result));
 }
 
