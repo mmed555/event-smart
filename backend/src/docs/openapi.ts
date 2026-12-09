@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SOCKET_EVENTS, SOCKET_PATH } from "../realtime/events.js";
+import { SOCKET_EVENTS, SOCKET_PATH, SOCKET_PATH_DEFAULT } from "../realtime/events.js";
 import {
   AUTH_RATE_LIMIT_MAX,
   AUTH_RATE_LIMIT_WINDOW_MS,
@@ -251,9 +251,10 @@ export function buildOpenApiSpec() {
         "All JSON responses use `{ success: true, data, meta? }` on success or `{ success: false, error: { code, message, details?, requestId }, requestId }` on failure.",
         "",
         "### Real-Time Socket.IO Events",
-        `- Connect to the HTTP server at path \`${SOCKET_PATH}\` with Socket.IO \`auth: { token: '<JWT>' }\` (requires \`ACTIVE\` user).`,
+        `- Connect to the HTTP server at path \`${SOCKET_PATH}\` (documented) **or** \`${SOCKET_PATH_DEFAULT}\` (Socket.IO default used by the web client) with \`auth: { token: '<JWT>' }\` (requires \`ACTIVE\` user).`,
         `- Automatically joins room \`user:<id>\` for real-time \`${SOCKET_EVENTS.NOTIFICATION}\` events (\`{ id?, type, title, message, actionUrl, createdAt }\`).`,
-        `- Organizers/Admins may emit \`${SOCKET_EVENTS.JOIN_EVENT}\` (\`{ eventId }\`, ack \`{ success, error? }\`) to join room \`event:<id>\` and receive live \`${SOCKET_EVENTS.ATTENDANCE_UPDATE}\` events (\`{ eventId, checkedInCount, totalCapacity }\`).`,
+        `- Organizers/Admins may emit \`${SOCKET_EVENTS.JOIN_EVENT}\` or frontend alias \`${SOCKET_EVENTS.JOIN_GATE_ROOM}\` (\`{ eventId }\`, ack \`{ success, error? }\`) to join room \`event:<id>\`. Leave via \`${SOCKET_EVENTS.LEAVE_EVENT}\` / \`${SOCKET_EVENTS.LEAVE_GATE_ROOM}\`.`,
+        `- Live \`${SOCKET_EVENTS.ATTENDANCE_UPDATE}\` payload: \`{ eventId, checkedInCount, admittedCount, totalCapacity, ticketId?, attendeeName?, timestamp }\` (\`admittedCount\` mirrors \`checkedInCount\` for the web client).`,
         "",
         "### Internal AI Microservice Contract",
         "See `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI/stub contract.",

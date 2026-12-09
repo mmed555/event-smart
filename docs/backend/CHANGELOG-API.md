@@ -5,6 +5,19 @@ Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/backend/openapi.ba
 
 ---
 
+## 2026-12-09 — Socket.IO gate client aliases (PR-C)
+
+Additive realtime compatibility for `frontend/src/services/socketService.ts`:
+
+- Dual Socket.IO mounts: documented `/realtime` **and** default `/socket.io` (web client omits `path`).
+- Client event aliases: `join_gate_room` / `leave_gate_room` (same authz as `join_event` / `leave_event`).
+- `attendance_update` now includes `admittedCount` (= `checkedInCount`) plus optional `ticketId`, `attendeeName`, `timestamp`.
+- Handshake still requires JWT (`auth.token`, `query.token`, or `Authorization: Bearer`).
+
+Risk / rollback: revert realtime dual-mount and payload aliases. No Prisma migration. Internal scripts using `/realtime` keep working.
+
+---
+
 ## 2026-12-09 — Events / Booking / Check-in presentation aligned to frontend (PR-B)
 
 Additive request aliases and view-model responses for the React web client:
