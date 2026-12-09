@@ -24,10 +24,13 @@ event-smart/
 │   ├── ARCHITECTURE.md                 # System architecture, schema, API contracts (living)
 │   ├── ROADMAP.md                      # Implementation phases & success criteria (living)
 │   ├── AI_ROADMAP.md                   # AI Microservice engineering guide & implementation roadmap
+│   ├── FE-BE-AI-COMPATIBILITY.md       # Frontend ↔ Backend ↔ AI contract gap report
+│   ├── INTEGRATION-PLAN.md             # Multi-PR plan to make the stack interoperable
 │   ├── GITHUB_SETUP.md                 # Remote GitHub configuration checklist
 │   ├── adr/                            # Architecture Decision Records
 │   │   ├── 0001-modular-monolith-with-fastapi-ai.md
-│   │   └── 0002-advisory-ai-golden-rule-and-fallback.md
+│   │   ├── 0002-advisory-ai-golden-rule-and-fallback.md
+│   │   └── 0003-frontend-led-api-and-role-scoped-ai.md
 │   ├── agents/                         # Agent skill configuration
 │   │   ├── issue-tracker.md            # GitHub Issues via gh CLI
 │   │   ├── triage-labels.md            # Canonical triage label vocabulary
@@ -68,6 +71,8 @@ event-smart/
 | [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) | System architecture, database schema (3NF, 6 domains), REST/Socket.IO/AI API contracts |
 | [`docs/ROADMAP.md`](./ROADMAP.md) | Implementation phases (0–7) with success criteria and dependency graph |
 | [`docs/AI_ROADMAP.md`](./AI_ROADMAP.md) | Comprehensive engineering guide & implementation roadmap for the AI Microservice |
+| [`docs/FE-BE-AI-COMPATIBILITY.md`](./FE-BE-AI-COMPATIBILITY.md) | Frontend ↔ Backend ↔ AI service contract gaps, ownership, and change checklists |
+| [`docs/INTEGRATION-PLAN.md`](./INTEGRATION-PLAN.md) | Detailed multi-PR execution plan: FE-led API, FastAPI AI, role-scoped assistant |
 | [`GLOSSARY.md`](../GLOSSARY.md) | Canonical domain vocabulary — the single source of naming truth |
 | [`docs/adr/`](./adr/) | Architecture Decision Records for significant, hard-to-reverse technical choices |
 | [`docs/backend/`](./backend/) | Backend OpenAPI, AI contract, traceability, demo scripts, defense notes, and verification evidence |
@@ -81,7 +86,7 @@ event-smart/
 | [`docs/backend/architecture.md`](./backend/architecture.md) | Backend component diagrams, state machines, and module map |
 | [`docs/backend/openapi.json`](./backend/openapi.json) | Generated OpenAPI 3.1 API snapshot |
 | [`docs/backend/CHANGELOG-API.md`](./backend/CHANGELOG-API.md) | API changelog and baseline notes |
-| [`docs/backend/ai-contract.md`](./backend/ai-contract.md) | Internal FastAPI/stub AI HTTP contract (advisory-only) |
+| [`docs/backend/ai-contract.md`](./backend/ai-contract.md) | Internal AI HTTP contract targeting FastAPI `ai-service` (advisory-only) |
 | [`docs/backend/traceability.md`](./backend/traceability.md) | Requirements → endpoints/tables → verify scripts |
 | [`docs/backend/deviations.md`](./backend/deviations.md) | Phase 1 spec vs implementation deviations |
 | [`docs/backend/demo-script.md`](./backend/demo-script.md) | Live demo walkthrough (Arabic) |
