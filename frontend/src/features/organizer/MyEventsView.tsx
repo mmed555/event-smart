@@ -14,8 +14,7 @@ import clsx from 'clsx';
 
 export const MyEventsView: React.FC = () => {
   const {
-    events,
-    organizerProfile,
+    organizerEvents,
     setActiveOrganizerTab,
     setSelectedCommandCenterEventId,
     publishOrganizerEvent,
@@ -27,9 +26,7 @@ export const MyEventsView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
-  const myEvents = events.filter(
-    (e) => e.organizer === organizerProfile.organization || e.id === 1 || e.id === 2
-  );
+  const myEvents = organizerEvents;
 
   const filteredEvents = myEvents.filter((ev) => {
     const matchesStatus =
@@ -49,7 +46,17 @@ export const MyEventsView: React.FC = () => {
     return matchesStatus && matchesSearch && matchesCategory;
   });
 
-  const categories = ['All', 'Technology', 'Business', 'Design', 'Music', 'Education'];
+  const categories = [
+    'All',
+    'Conference',
+    'Workshop',
+    'Concert',
+    'Sports',
+    'Exhibition',
+    'Networking',
+    'Festival',
+    'Webinar',
+  ];
 
   return (
     <div className="space-y-6">
@@ -80,6 +87,7 @@ export const MyEventsView: React.FC = () => {
         {[
           { id: 'All', labelEn: 'All Events', labelAr: 'كل الفعاليات', count: myEvents.length },
           { id: 'Published', labelEn: 'Published', labelAr: 'المنشورة', count: myEvents.filter((e) => e.status === 'Published' || !e.status).length },
+          { id: 'Approved', labelEn: 'Approved', labelAr: 'معتمدة', count: myEvents.filter((e) => e.status === 'Approved').length },
           { id: 'PendingApproval', labelEn: 'In Review', labelAr: 'قيد الاعتماد', count: myEvents.filter((e) => e.status === 'PendingApproval').length },
           { id: 'Draft', labelEn: 'Drafts', labelAr: 'المسودات', count: myEvents.filter((e) => e.status === 'Draft').length },
         ].map((tab) => (
@@ -203,9 +211,11 @@ export const MyEventsView: React.FC = () => {
                       <span>{isAr ? 'مركز قيادة الفعالية' : 'Command Center'}</span>
                     </button>
 
-                    {ev.status === 'Draft' && (
+                    {ev.status === 'Approved' && (
                       <button
-                        onClick={() => publishOrganizerEvent(ev.id)}
+                        onClick={() => {
+                          void publishOrganizerEvent(ev.id);
+                        }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition"
                       >
                         <CheckCircle2 className="size-3.5" />
