@@ -23,5 +23,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: false,
+    // Service unit tests assert mock-fallback paths; local .env may set false for integration.
+    env: {
+      VITE_ENABLE_MOCK_FALLBACK: 'true',
+    },
   },
 });
+

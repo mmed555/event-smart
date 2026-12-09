@@ -31,16 +31,16 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT bearer token if available
+// Request Interceptor: Attach JWT whenever a token is stored (unless explicitly logged out)
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     try {
-      const authData = localStorage.getItem('eviq-auth');
-      if (authData && authData !== 'logged_out') {
-        const token = localStorage.getItem('eviq-jwt-token');
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
+      if (localStorage.getItem('eviq-auth') === 'logged_out') {
+        return config;
+      }
+      const token = localStorage.getItem('eviq-jwt-token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
       }
     } catch {
       // Ignore localStorage errors (e.g. during SSR or test environments)

@@ -248,6 +248,71 @@ async function main() {
     );
   }
 
+  // 4c. Frontend AuthView demo accounts (ACTIVE, password DemoPass2026!)
+  const DEMO_PASSWORD = "DemoPass2026!";
+  const demoPasswordHash = await hashPassword(DEMO_PASSWORD);
+  const demoUsers: Array<{
+    email: string;
+    name: string;
+    role: RoleName;
+  }> = [
+    { email: "ahmed@attendee.eg", name: "Ahmed Hassan", role: RoleName.ATTENDEE },
+    { email: "mona@techevents.eg", name: "Mona Adel", role: RoleName.ORGANIZER },
+    { email: "karim@soundwave.eg", name: "Karim Abbas", role: RoleName.VENDOR },
+    { email: "admin@eviq.eg", name: "Eviq Demo Admin", role: RoleName.ADMIN },
+  ];
+
+  for (const demo of demoUsers) {
+    const roleId = roles.get(demo.role)!;
+    const user = await prisma.user.upsert({
+      where: { email: demo.email },
+      update: {
+        roleId,
+        status: "ACTIVE",
+        passwordHash: demoPasswordHash,
+        emailVerifiedAt: new Date(),
+        name: demo.name,
+      },
+      create: {
+        email: demo.email,
+        passwordHash: demoPasswordHash,
+        name: demo.name,
+        roleId,
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+      },
+    });
+
+    if (demo.role === RoleName.ATTENDEE) {
+      await prisma.customer.upsert({
+        where: { userId: user.id },
+        update: {},
+        create: { userId: user.id },
+      });
+    } else if (demo.role === RoleName.ORGANIZER) {
+      await prisma.organizer.upsert({
+        where: { userId: user.id },
+        update: { organizationName: "Tech Events Egypt" },
+        create: { userId: user.id, organizationName: "Tech Events Egypt" },
+      });
+    } else if (demo.role === RoleName.VENDOR) {
+      await prisma.executionCompany.upsert({
+        where: { userId: user.id },
+        update: {
+          companyName: "SoundWave Productions",
+          contactPerson: demo.name,
+        },
+        create: {
+          userId: user.id,
+          companyName: "SoundWave Productions",
+          contactPerson: demo.name,
+          location: "Cairo",
+        },
+      });
+    }
+    console.log(`   demo user:        upserted "${demo.email}" (ID: ${user.id}, role: ${demo.role})`);
+  }
+
   // 5. Event Categories (Domain 2)
   const CATEGORIES = [
     { name: "Conference", slug: "conference", icon: "mic" },
