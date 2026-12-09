@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AIChatMessage, AISlots } from '../types';
 import { useApp } from './AppContext';
 import { useI18n } from '../i18n';
+import { aiService } from '../services/aiService';
 
 export type RobotState = 'idle' | 'peek' | 'wave' | 'point' | 'welcome';
 
@@ -32,11 +33,8 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isThinking, setIsThinking] = useState(false);
   const [robotState, setRobotState] = useState<RobotState>('peek');
 
-  const [extractedSlots, setExtractedSlots] = useState<AISlots>({
-    category: 'Technology',
-    city: 'Cairo',
-    budgetMax: 500,
-  });
+  const [extractedSlots, setExtractedSlots] = useState<AISlots>({});
+  const sessionIdRef = useRef<string | undefined>(undefined);
 
   const [messages, setMessages] = useState<AIChatMessage[]>([
     {
@@ -47,12 +45,6 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
           : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.',
       timestamp: '10:00 AM',
-      suggestedEventIds: [1, 2],
-      extractedSlots: {
-        category: 'Technology',
-        city: 'Cairo',
-        budgetMax: 500,
-      },
     },
   ]);
 
@@ -68,12 +60,6 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
               : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.',
           timestamp: '10:00 AM',
-          suggestedEventIds: [1, 2],
-          extractedSlots: {
-            category: 'Technology',
-            city: 'Cairo',
-            budgetMax: 500,
-          },
         },
       ]);
     }
@@ -108,6 +94,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const clearChat = () => {
+    sessionIdRef.current = undefined;
     setMessages([
       {
         id: `clear-${Date.now()}`,
@@ -123,7 +110,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     triggerRobotInteraction('wave');
   };
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const text = textToSend?.trim();
     if (!text) return;
 
@@ -138,85 +125,65 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsThinking(true);
     setRobotState('point');
 
-    // Simulate Advisory NLP & Intent & Slot Extraction Chain
-    setTimeout(() => {
-      const lower = text.toLowerCase();
-      const isArabic = /[\u0600-\u06FF]/.test(text);
-
-      const newSlots: AISlots = { ...extractedSlots };
-
-      // Category detection
-      if (lower.includes('tech') || text.includes('تقني') || text.includes('برمج') || text.includes('ذكاء')) {
-        newSlots.category = 'Technology';
-      } else if (lower.includes('business') || text.includes('أعمال') || text.includes('ريادة') || text.includes('ستارت')) {
-        newSlots.category = 'Business & Entrepreneurship';
-      } else if (lower.includes('design') || text.includes('تصميم') || text.includes('جرافيك')) {
-        newSlots.category = 'Design & Creativity';
-      } else if (lower.includes('music') || text.includes('موسيقى') || text.includes('حفلة') || text.includes('غناء')) {
-        newSlots.category = 'Music & Entertainment';
+    try {
+      const response = await aiService.sendMessage({
+        message: text,
+        language: language === 'ar' ? 'ar' : 'en',
+        currentSlots: extractedSlots,
+        ...(sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
+      });
+      if (response.sessionId) {
+        sessionIdRef.current = response.sessionId;
       }
 
-      // City detection
-      if (lower.includes('alex') || text.includes('إسكندرية') || text.includes('اسكندرية')) {
-        newSlots.city = 'Alexandria';
-      } else if (lower.includes('cairo') || text.includes('قاهرة') || text.includes('معادي') || text.includes('تجمع')) {
-        newSlots.city = 'Cairo';
-      } else if (lower.includes('giza') || text.includes('جيزة') || text.includes('زايد')) {
-        newSlots.city = 'Giza';
-      }
-
-      // Budget detection
-      if (lower.includes('free') || text.includes('مجاني') || text.includes('ببلاش')) {
-        newSlots.budgetMax = 0;
-      } else {
-        const budgetMatch = text.match(/(\d+)\s*(جنية|جنيه|egp|le|\$)?/i);
-        if (budgetMatch && budgetMatch[1]) {
-          newSlots.budgetMax = parseInt(budgetMatch[1], 10);
-        }
-      }
-
+      const newSlots: AISlots = {
+        ...extractedSlots,
+        ...(response.extractedSlots || {}),
+      };
       setExtractedSlots(newSlots);
 
-      // Score events based on slots
-      const scored = events.map((ev) => {
-        let score = 70;
-        if (newSlots.category && ev.cat.toLowerCase().includes(newSlots.category.toLowerCase().split(' ')[0])) {
-          score += 15;
-        }
-        if (newSlots.city && ev.city.toLowerCase() === newSlots.city.toLowerCase()) {
-          score += 10;
-        }
-        if (newSlots.budgetMax !== undefined) {
-          if (newSlots.budgetMax === 0 && ev.price === 0) score += 10;
-          else if (ev.price <= newSlots.budgetMax) score += 5;
-        }
-        return { id: ev.id, score };
-      });
-
-      scored.sort((a, b) => b.score - a.score);
-      const topMatches = scored.slice(0, 2).map((s) => s.id);
-
-      const aiResponseText = isArabic
-        ? `حللت طلبك بنجاح واستخرجت معايير الاهتمام. هذه أفضل الفعاليات المطابقة بناءً على تفضيلاتك:`
-        : `I analyzed your request and extracted relevant criteria. Here are the top events matching your preferences:`;
+      const suggested =
+        response.suggestedEventIds && response.suggestedEventIds.length > 0
+          ? response.suggestedEventIds
+          : events.slice(0, 2).map((e) => e.id);
 
       const aiResponse: AIChatMessage = {
         id: `ai-${Date.now() + 1}`,
         sender: 'ai',
-        text: aiResponseText,
+        text: response.reply,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        suggestedEventIds: topMatches,
+        suggestedEventIds: suggested,
         extractedSlots: newSlots,
       };
 
       setMessages((prev) => [...prev, aiResponse]);
+    } catch (error) {
+      const isArabic = language === 'ar' || /[\u0600-\u06FF]/.test(text);
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      const errText =
+        status === 403
+          ? isArabic
+            ? 'حسابك لا يملك صلاحية المحادثة مع المساعد.'
+            : 'Your account lacks AI chat permission.'
+          : isArabic
+            ? 'تعذر الاتصال بمساعد الذكاء الآن. تأكد من تشغيل الباك وخدمة الذكاء.'
+            : 'Could not reach the AI assistant. Ensure backend + AI service are running.';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-err-${Date.now()}`,
+          sender: 'ai',
+          text: errText,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    } finally {
       setIsThinking(false);
       triggerRobotInteraction('wave');
-
       if (!isFloatingOpen) {
         setHasUnread(true);
       }
-    }, 650);
+    }
   };
 
   return (

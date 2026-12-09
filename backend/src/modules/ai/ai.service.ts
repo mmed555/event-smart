@@ -17,6 +17,9 @@ import type {
   LogisticsServiceItem,
   RfqVendorCandidate,
 } from "./ai.contract.js";
+import { presentPublicChatResponse } from "./ai.fastapi.adapter.js";
+import { ensureGuestAttendeeCustomerId } from "./ai.guest.js";
+import type { RoleName } from "../../generated/prisma/client.js";
 
 function stripHtml(str: string): string {
   if (!str) return "";
@@ -66,10 +69,30 @@ export class AiService {
   // 1. Natural Language Event Discovery (Chat)
   // ===========================================================================
 
-  public async chat(customerId: number, input: ChatInput, stubMode?: string) {
+  public async chat(
+    userId: number | undefined,
+    input: ChatInput,
+    stubMode?: string,
+    userRole?: RoleName
+  ) {
     const cleanMessage = stripHtml(input.message);
     if (!cleanMessage) {
       throw new AppError(400, "BAD_REQUEST", "Message cannot be empty");
+    }
+    // Client-supplied role is never trusted (ADR-0003). Guests always ATTENDEE.
+    const role: RoleName = userRole ?? "ATTENDEE";
+
+    // AiConversation.customerId FK: logged-in user or shared guest attendee customer.
+    let customerId: number;
+    if (userId !== undefined) {
+      await prisma.customer.upsert({
+        where: { userId },
+        create: { userId },
+        update: {},
+      });
+      customerId = userId;
+    } else {
+      customerId = await ensureGuestAttendeeCustomerId();
     }
 
     // 1. Resolve conversation session
@@ -141,7 +164,17 @@ export class AiService {
           !("fallback" in (m.extractedSlotsJson as Record<string, unknown>))
       );
 
-    const currentSlots: NlpChatSlots = (lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {};
+    const currentSlots: NlpChatSlots = {
+      ...((lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {}),
+    };
+    if (input.currentSlots?.category) currentSlots.category = input.currentSlots.category;
+    if (input.currentSlots?.city) currentSlots.city = input.currentSlots.city;
+    if (typeof input.currentSlots?.budgetMax === "number") {
+      currentSlots.maxBudget = input.currentSlots.budgetMax;
+    }
+    if (input.currentSlots?.format === "In-Person") currentSlots.format = "IN_PERSON";
+    if (input.currentSlots?.format === "Online") currentSlots.format = "ONLINE";
+    if (input.currentSlots?.format === "Hybrid") currentSlots.format = "HYBRID";
 
     // 4. Reference taxonomy
     const categories = (
@@ -152,15 +185,26 @@ export class AiService {
       new Set(["Cairo", "Alexandria", "Giza", "Mansoura", "Aswan", "Luxor", ...venues.map((v) => v.city)])
     );
 
+    const assistantMode =
+      role === "ORGANIZER"
+        ? "organizer"
+        : role === "VENDOR"
+          ? "vendor"
+          : role === "ADMIN"
+            ? "admin"
+            : "attendee";
+
     // 5. Try calling AI service with graceful fallback
     try {
       const nlpRes = await aiClient.postNlpChat(
         {
           message: cleanMessage,
-          language: "auto",
+          language: input.language ?? "auto",
           history,
           currentSlots,
           reference: { categories, cities },
+          sessionId: conversation.sessionId,
+          ...(role ? { userRole: role } : {}),
         },
         stubMode
       );
@@ -209,14 +253,16 @@ export class AiService {
       // Execute backend event search using validated slots
       const matchingEvents = await this.searchEventsBySlots(validatedSlots);
 
-      return {
+      return presentPublicChatResponse({
         sessionId: conversation.sessionId,
         reply: cleanReply,
         slots: validatedSlots,
         events: matchingEvents,
-        source: "AI" as const,
+        source: "AI",
         degraded: false,
-      };
+        assistantMode,
+        role: role ? role.toLowerCase() : undefined,
+      });
     } catch (_err) {
       // FALLBACK: AI service down, breaker open, timeout, or invalid response
       aiClient.recordFallback();
@@ -244,14 +290,16 @@ export class AiService {
         data: { updatedAt: new Date() },
       });
 
-      return {
+      return presentPublicChatResponse({
         sessionId: conversation.sessionId,
         reply: fallbackReply,
         slots: {},
         events: matchingEvents,
-        source: "FALLBACK" as const,
+        source: "FALLBACK",
         degraded: true,
-      };
+        assistantMode,
+        role: role ? role.toLowerCase() : undefined,
+      });
     }
   }
 

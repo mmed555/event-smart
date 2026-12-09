@@ -77,34 +77,39 @@ When a request cannot be processed, the AI service returns:
 
 Extracts structured search slots from user chat messages in English or Arabic.
 
-#### Request
+The **Node backend** keeps an internal TypeScript contract (`ai.contract.ts`) for validation/search, then **adapts** to/from the FastAPI Pydantic wire format via `ai.fastapi.adapter.ts` (`reply_text`, `extracted_slots`, envelope `{ success, data }`). Public clients use `/api/v1/ai/chat` only (never call FastAPI directly). Role is injected from the JWT as `user_role` and never trusted from the browser.
+
+#### FastAPI request (wire)
 ```json
 {
+  "session_id": "c7a8b412-8819-4a9f-a89c-d40b49f9910c",
   "message": "عايز مؤتمر تقني في القاهرة الشهر الجاي بميزانية 500 جنيه",
-  "language": "ar",
+  "locale": "ar",
   "history": [
-    { "sender": "user", "text": "مرحبا" },
-    { "sender": "assistant", "text": "أهلاً بك! كيف أساعدك اليوم في فعاليات سمارت إيفنت؟" }
+    { "sender": "USER", "text": "مرحبا" },
+    { "sender": "ASSISTANT", "text": "أهلاً بك! كيف أساعدك اليوم في فعاليات سمارت إيفنت؟" }
   ],
-  "currentSlots": {},
-  "reference": {
-    "categories": ["technology", "business", "arts-culture", "sports"],
-    "cities": ["Cairo", "Giza", "Alexandria", "Fayoum"]
-  }
+  "user_role": "ATTENDEE"
 }
 ```
 
-#### Response
+#### FastAPI response `data` (wire)
 ```json
 {
-  "reply": "وجدت لك مؤتمرات تقنية في القاهرة ضمن ميزانية 500 جنيه.",
-  "slots": {
+  "reply_text": "وجدت لك مؤتمرات تقنية في القاهرة ضمن ميزانية 500 جنيه.",
+  "is_complete": true,
+  "missing_slots": [],
+  "extracted_slots": {
     "category": "technology",
-    "city": "Cairo",
-    "maxBudget": 500,
+    "location": "Cairo",
+    "budget_max": 500,
     "format": "IN_PERSON"
   },
-  "intent": "SEARCH"
+  "query_filters": {
+    "category_slug": "technology",
+    "city": "Cairo",
+    "max_price": 500
+  }
 }
 ```
 

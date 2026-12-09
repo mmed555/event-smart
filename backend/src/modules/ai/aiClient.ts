@@ -6,7 +6,6 @@ import {
   AI_REQUEST_ID_HEADER,
   AI_STUB_MODE_HEADER,
   nlpChatRequestSchema,
-  nlpChatResponseSchema,
   recommendHybridRequestSchema,
   recommendHybridResponseSchema,
   logisticsSuggestRequestSchema,
@@ -238,9 +237,34 @@ export class AiClient {
 
   // Contract Endpoint Methods
 
-  public async postNlpChat(payload: NlpChatRequest, stubMode?: string): Promise<NlpChatResponse> {
-    nlpChatRequestSchema.parse(payload);
-    return this.executeRequest<NlpChatResponse>("/nlp/chat", payload, nlpChatResponseSchema, stubMode);
+  /**
+   * Calls FastAPI POST /nlp/chat (envelope + Pydantic shape) and maps to the
+   * internal NlpChatResponse used by AiService validation/search.
+   * Optional `sessionId` / `userRole` are required by the FastAPI contract.
+   */
+  public async postNlpChat(
+    payload: NlpChatRequest & { sessionId: string; userRole?: "ATTENDEE" | "ORGANIZER" | "VENDOR" | "ADMIN" },
+    stubMode?: string
+  ): Promise<NlpChatResponse> {
+    const { sessionId, userRole, ...contractPayload } = payload;
+    nlpChatRequestSchema.parse(contractPayload);
+
+    const { toFastapiChatRequest, fastapiEnvelopeSchema, fastapiNlpDataSchema, mapFastapiNlpToInternal } =
+      await import("./ai.fastapi.adapter.js");
+
+    const fastapiBody = toFastapiChatRequest(contractPayload, sessionId, userRole);
+    const envelope = await this.executeRequest("/nlp/chat", fastapiBody, fastapiEnvelopeSchema, stubMode);
+    if (!envelope.success) {
+      throw new AiHttpError(
+        502,
+        envelope.error?.message || envelope.error?.code || "AI service returned success=false"
+      );
+    }
+    const dataParsed = fastapiNlpDataSchema.safeParse(envelope.data);
+    if (!dataParsed.success) {
+      throw new AiValidationError(dataParsed.error);
+    }
+    return mapFastapiNlpToInternal(dataParsed.data, contractPayload.currentSlots ?? {});
   }
 
   public async postRecommendHybrid(

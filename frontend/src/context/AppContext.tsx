@@ -37,7 +37,9 @@ import {
   AgendaItem,
   Sponsor,
 } from '../types';
-import { INITIAL_EVENTS, INITIAL_NOTIFICATIONS, DEFAULT_ATTENDEE_USER } from '../mock/data';
+import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
+import { eventsService } from '../services/eventsService';
+import { IS_MOCK_FALLBACK } from '../services/apiClient';
 import {
   INITIAL_ADMIN_USERS,
   INITIAL_VENDOR_KYC,
@@ -431,9 +433,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     go('landing');
   };
 
-  const [events, setEvents] = useState<EventItem[]>(INITIAL_EVENTS);
-  const [favs, setFavs] = useState<number[]>([1, 2]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [favs, setFavs] = useState<number[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -610,6 +612,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return () => clearTimeout(timer);
     }
   }, [toast]);
+
+  // Live discovery: load events from backend (empty until published rows exist).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const remote = await eventsService.getEvents({ limit: 50 });
+        if (!cancelled) setEvents(remote);
+      } catch {
+        if (!cancelled && IS_MOCK_FALLBACK) {
+          setEvents(INITIAL_EVENTS);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleFav = (eventId: number) => {
     setFavs((prev) => {
@@ -1662,7 +1682,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('eviq-auth');
     localStorage.removeItem('eviq-user-profile');
     setCurrentUser(DEFAULT_ATTENDEE_USER);
-    setEvents(INITIAL_EVENTS);
+    setEvents(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
     setFavs([1, 2]);
     sessionStorage.removeItem('eviq-screen');
     go('landing');

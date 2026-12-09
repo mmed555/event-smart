@@ -419,13 +419,29 @@ async function run() {
   });
   assert(invalidSessionChat.status === 400, "Invalid sessionId format returns 400");
 
-  // Role restriction (Organizer cannot use attendee chat)
+  // Role-scoped chat: organizers may use /ai/chat; JWT role drives assistantMode
   const orgChat = await request("/ai/chat", {
     method: "POST",
     headers: { Authorization: `Bearer ${org1.token}` },
     body: JSON.stringify({ message: "Hello" }),
   });
-  assert(orgChat.status === 403, "Non-attendee accessing /ai/chat returns 403 Forbidden");
+  assert(orgChat.status === 200, "Organizer accessing /ai/chat returns 200");
+  assert(
+    orgChat.body?.data?.assistantMode === "organizer" || orgChat.body?.data?.role === "organizer",
+    "Organizer chat response exposes organizer assistantMode/role"
+  );
+
+  // Anonymous guest chat (no JWT) is treated as ATTENDEE discovery
+  const guestChat = await request("/ai/chat", {
+    method: "POST",
+    body: JSON.stringify({ message: "عايز مؤتمر في القاهرة", language: "ar" }),
+  });
+  assert(guestChat.status === 200, "Unauthenticated /ai/chat returns 200 as guest attendee");
+  assert(
+    guestChat.body?.data?.assistantMode === "attendee" || guestChat.body?.data?.role === "attendee",
+    "Guest chat exposes attendee assistantMode/role"
+  );
+  assert(typeof guestChat.body?.data?.reply === "string", "Guest chat returns reply text");
 
   // ===========================================================================
   // SECTION 4: Conversation Management

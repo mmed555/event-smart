@@ -7,10 +7,12 @@
  *
  * Run with: npm run db:seed   (alias for `prisma db seed`, configured in prisma7.config.ts)
  */
+import crypto from "crypto";
 import { prisma } from "../src/lib/prisma.js";
 import { RoleName } from "../src/generated/prisma/client.js";
 import { hashPassword } from "../src/common/security.js";
 import { env, validateProductionAdminPassword } from "../src/config/env.js";
+import { GUEST_ATTENDEE_EMAIL } from "../src/modules/ai/ai.guest.js";
 
 type PermissionDef = { slug: string; module: string; description: string };
 
@@ -67,6 +69,9 @@ const PERMISSIONS: PermissionDef[] = [
   { module: "reviews", slug: "reviews.reply", description: "Reply to reviews about own events or services" },
   { module: "reviews", slug: "reviews.moderate", description: "Hide or remove reviews" },
 
+  // AI (advisory only — Golden Rule: suggest → backend validate → user confirm)
+  { module: "ai", slug: "ai.chat", description: "Use the role-scoped conversational AI assistant" },
+
   // admin
   { module: "admin", slug: "admin.dashboard.view", description: "View the admin dashboard and platform stats" },
   { module: "admin", slug: "admin.users.manage", description: "View, suspend and reactivate user accounts" },
@@ -78,7 +83,13 @@ const PERMISSIONS: PermissionDef[] = [
 // ---------------------------------------------------------------------------
 // Role → permission mapping
 // ---------------------------------------------------------------------------
-const COMMON = ["auth.sessions.manage", "auth.password.change", "users.profile.read", "users.profile.update"];
+const COMMON = [
+  "auth.sessions.manage",
+  "auth.password.change",
+  "users.profile.read",
+  "users.profile.update",
+  "ai.chat",
+];
 
 const ROLE_PERMISSIONS: Record<RoleName, string[]> = {
   ATTENDEE: [
@@ -206,6 +217,35 @@ async function main() {
     console.log(`   admin user:       upserted "${adminUser.email}" (ID: ${adminUser.id}, role: ADMIN)`);
   } else {
     console.log("   admin user:       SKIPPED (ADMIN_EMAIL or ADMIN_PASSWORD not set in env)");
+  }
+
+  // 4b. Shared guest attendee for anonymous AI discovery chat
+  const attendeeRoleId = roles.get("ATTENDEE");
+  if (attendeeRoleId) {
+    const guestPasswordHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
+    const guestUser = await prisma.user.upsert({
+      where: { email: GUEST_ATTENDEE_EMAIL },
+      update: {
+        roleId: attendeeRoleId,
+        status: "ACTIVE",
+      },
+      create: {
+        email: GUEST_ATTENDEE_EMAIL,
+        passwordHash: guestPasswordHash,
+        name: "Guest Attendee",
+        roleId: attendeeRoleId,
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+      },
+    });
+    await prisma.customer.upsert({
+      where: { userId: guestUser.id },
+      update: {},
+      create: { userId: guestUser.id },
+    });
+    console.log(
+      `   guest AI user:    upserted "${GUEST_ATTENDEE_EMAIL}" (ID: ${guestUser.id}, role: ATTENDEE)`
+    );
   }
 
   // 5. Event Categories (Domain 2)

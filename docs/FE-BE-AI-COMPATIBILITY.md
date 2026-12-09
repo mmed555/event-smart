@@ -145,10 +145,12 @@
 
 | البند | الواجهة اليوم |
 |---|---|
-| المسار | `POST /ai/chat` على **الباك اند** (صحيح) |
-| الطلب | `{ message, language?, currentSlots? }` |
-| الاستجابة | `{ reply, extractedSlots?, suggestedEventIds? }` |
+| المسار | `POST /ai/chat` على **الباك اند** (صحيح؛ الدور من JWT فقط إن وُجد) |
+| المصادقة | اختيارية: الزائر بدون JWT يُعامل كـ **ATTENDEE**؛ عند وجود JWT يلزم `ai.chat` |
+| الطلب | `{ message, language?, currentSlots?, sessionId? }` |
+| الاستجابة | `{ reply, extractedSlots?, suggestedEventIds?, sessionId?, assistantMode?, role? }` |
 | شكل الـ slots | `category`، `city`، `dateRange?`، `budgetMax?`، `format?: 'In-Person'\|'Online'\|'Hybrid'` |
+| داخليًا | الباك يحوّل إلى FastAPI `/nlp/chat` (`reply_text` / `extracted_slots`) ثم يقدّم DTO الفرونت |
 
 ### 3.8 نطاقات ما زالت على Mock (بدون خدمات API مخصصة بعد)
 

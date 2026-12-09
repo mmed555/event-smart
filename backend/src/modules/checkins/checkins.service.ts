@@ -216,6 +216,9 @@ export class CheckinsService {
       eventId: event.id,
       checkedInCount: checkinResult.checkedInCount,
       totalCapacity: event.capacity,
+      ticketId: String(ticket.id),
+      attendeeName: ticket.booking.customer.user.name,
+      timestamp: new Date().toISOString(),
     });
 
     // Refresh analytics cache after successful check-in

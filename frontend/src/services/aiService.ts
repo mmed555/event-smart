@@ -5,21 +5,23 @@ export interface AIChatRequestPayload {
   message: string;
   language?: 'ar' | 'en';
   currentSlots?: AISlots;
+  sessionId?: string;
 }
 
 export interface AIChatResponsePayload {
   reply: string;
   extractedSlots?: AISlots;
   suggestedEventIds?: number[];
+  sessionId?: string;
 }
 
 export const aiService = {
   /**
    * Send user message to advisory conversational AI service (ADR-0002)
+   * Path: Frontend → Backend `/api/v1/ai/chat` → FastAPI `/internal/v1/nlp/chat`
    */
   async sendMessage(payload: AIChatRequestPayload): Promise<AIChatResponsePayload> {
     try {
-      // Node.js backend proxies /api/v1/ai/chat -> FastAPI /internal/v1/nlp/chat
       const response = await apiClient.post<ApiResponse<AIChatResponsePayload>>('/ai/chat', payload);
       if (response.data.success && response.data.data) {
         return response.data.data;
