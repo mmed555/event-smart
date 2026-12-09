@@ -9,12 +9,12 @@ import {
 
 export const DEFAULT_ORGANIZER_PROFILE: OrganizerProfile = {
   id: 'org-101',
-  name: 'Karim Farouk',
-  nameAr: 'كريم فاروق',
-  organization: 'TechEvents Egypt',
+  name: 'Mona Adel',
+  nameAr: 'منى عادل',
+  organization: 'Tech Events Egypt',
   organizationAr: 'تيك إيفنتس مصر',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-  email: 'karim@techevents.eg',
+  email: 'mona@techevents.eg',
   phone: '+20 100 456 7890',
   verified: true,
   totalEventsCreated: 12,

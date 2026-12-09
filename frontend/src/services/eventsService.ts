@@ -1,5 +1,6 @@
+import { AxiosError } from 'axios';
 import { apiClient, ApiResponse, IS_MOCK_FALLBACK } from './apiClient';
-import { EventItem } from '../types';
+import { AgendaItem, EventItem, TicketTier } from '../types';
 import { INITIAL_EVENTS } from '../mock/data';
 
 export interface EventFilterParams {
@@ -9,11 +10,98 @@ export interface EventFilterParams {
   q?: string;
   page?: number;
   limit?: number;
+  status?: string;
+}
+
+export interface CreateTicketTypePayload {
+  name: string;
+  price: number;
+  capacity: number;
+  cancellable?: boolean;
+}
+
+export interface CreateSchedulePayload {
+  title: string;
+  startAt: string;
+  endAt: string;
+  locationRoom?: string | null;
+}
+
+/** Wizard / FE create payload accepted by backend createParser (ADR-0003). */
+export type CreateEventPayload = Partial<EventItem> & {
+  category?: string;
+  format?: string;
+  startAt?: string;
+  endAt?: string;
+  coverImagePath?: string;
+};
+
+export function getEventsApiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof AxiosError) {
+    const apiMessage = error.response?.data?.error?.message;
+    if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
+/**
+ * Map a loose agenda time label ("09:00 AM", "10:00") onto the event date as ISO timestamps.
+ */
+export function agendaItemToSchedulePayload(
+  eventDate: string,
+  item: AgendaItem,
+  durationMinutes = 60
+): CreateSchedulePayload | null {
+  const match = item.time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!match) return null;
+
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = match[3]?.toUpperCase();
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+
+  const start = new Date(`${eventDate.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime())) return null;
+  start.setUTCHours(hours, minutes, 0, 0);
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+
+  return {
+    title: item.title.trim() || 'Session',
+    startAt: start.toISOString(),
+    endAt: end.toISOString(),
+    locationRoom: item.stage ?? item.speaker ?? null,
+  };
+}
+
+function mockCreatedEvent(eventData: CreateEventPayload): EventItem {
+  return {
+    id: Date.now(),
+    title: eventData.title || 'Untitled Event',
+    cat: eventData.cat || eventData.category || 'Conference',
+    date: eventData.date || new Date().toISOString().split('T')[0],
+    time: eventData.time || '10:00',
+    venue: eventData.venue || 'Cairo International Convention Centre',
+    city: eventData.city || 'Cairo',
+    address: eventData.address,
+    price: eventData.price || 0,
+    left: eventData.left || eventData.capacity || 100,
+    capacity: eventData.capacity || 100,
+    status: eventData.status || 'Draft',
+    img: eventData.img || eventData.coverImagePath || '',
+    organizer: eventData.organizer || 'Event Organizer',
+    description: eventData.description,
+    tiers: eventData.tiers,
+    agenda: eventData.agenda,
+    speakers: eventData.speakers,
+    sponsors: eventData.sponsors,
+  };
 }
 
 export const eventsService = {
   /**
-   * Fetch events with filters and pagination
+   * Fetch public discovery events with filters and pagination.
    */
   async getEvents(params: EventFilterParams = {}): Promise<EventItem[]> {
     try {
@@ -25,6 +113,26 @@ export const eventsService = {
     } catch (error) {
       if (IS_MOCK_FALLBACK) {
         return INITIAL_EVENTS;
+      }
+      throw error;
+    }
+  },
+
+  /**
+   * Organizer portfolio: GET /organizer/events (includes drafts & pending).
+   */
+  async getMyEvents(params: EventFilterParams = {}): Promise<EventItem[]> {
+    try {
+      const response = await apiClient.get<ApiResponse<EventItem[]>>('/organizer/events', {
+        params: { limit: params.limit ?? 50, page: params.page ?? 1, status: params.status },
+      });
+      if (response.data.success && response.data.data) {
+        return response.data.data;
+      }
+      throw new Error(response.data.error?.message || 'Failed to fetch organizer events');
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        return INITIAL_EVENTS.filter((e) => e.organizer);
       }
       throw error;
     }
@@ -50,9 +158,9 @@ export const eventsService = {
   },
 
   /**
-   * Create new event (Organizer)
+   * Create new event as DRAFT (Organizer). Accepts FE EventItem-like body.
    */
-  async createEvent(eventData: Partial<EventItem>): Promise<EventItem> {
+  async createEvent(eventData: CreateEventPayload): Promise<EventItem> {
     try {
       const response = await apiClient.post<ApiResponse<EventItem>>('/events', eventData);
       if (response.data.success && response.data.data) {
@@ -61,25 +169,171 @@ export const eventsService = {
       throw new Error(response.data.error?.message || 'Failed to create event');
     } catch (error) {
       if (IS_MOCK_FALLBACK) {
-        return {
-          id: Date.now(),
-          title: eventData.title || 'Untitled Event',
-          cat: eventData.cat || 'Technology',
-          date: eventData.date || new Date().toISOString().split('T')[0],
-          venue: eventData.venue || 'Cairo ICC',
-          city: eventData.city || 'Cairo',
-          price: eventData.price || 0,
-          left: eventData.left || 100,
-          capacity: eventData.capacity || 100,
-          status: 'Published',
-          img: eventData.img || '',
-          organizer: eventData.organizer || 'Event Organizer',
-          ...eventData,
-        } as EventItem;
+        return mockCreatedEvent(eventData);
       }
       throw error;
     }
   },
+
+  async createTicketType(eventId: number, payload: CreateTicketTypePayload): Promise<TicketTier> {
+    try {
+      const response = await apiClient.post<ApiResponse<{ id: number; name: string; price: number; capacity: number; availableQuantity: number }>>(
+        `/events/${eventId}/ticket-types`,
+        payload
+      );
+      if (response.data.success && response.data.data) {
+        const row = response.data.data;
+        return {
+          id: String(row.id),
+          name: row.name,
+          price: Number(row.price),
+          capacity: row.capacity,
+          remaining: row.availableQuantity ?? row.capacity,
+          perks: [],
+        };
+      }
+      throw new Error(response.data.error?.message || 'Failed to create ticket type');
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        return {
+          id: `t-${Date.now()}`,
+          name: payload.name,
+          price: payload.price,
+          capacity: payload.capacity,
+          remaining: payload.capacity,
+          perks: [],
+        };
+      }
+      throw error;
+    }
+  },
+
+  async createSchedule(eventId: number, payload: CreateSchedulePayload): Promise<void> {
+    try {
+      const response = await apiClient.post<ApiResponse>(`/events/${eventId}/schedules`, payload);
+      if (!response.data.success) {
+        throw new Error(response.data.error?.message || 'Failed to create schedule');
+      }
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) return;
+      throw error;
+    }
+  },
+
+  /**
+   * DRAFT → PENDING_APPROVAL
+   * Mutation response may be internal detail shape; re-load via organizer list (FE EventItem).
+   */
+  async submitEvent(eventId: number): Promise<EventItem> {
+    try {
+      const response = await apiClient.post<ApiResponse<unknown>>(`/events/${eventId}/submit`);
+      if (!response.data.success) {
+        throw new Error(response.data.error?.message || 'Failed to submit event');
+      }
+      const owned = await this.getMyEvents({ limit: 50 });
+      const found = owned.find((e) => e.id === eventId);
+      if (found) return found;
+      return {
+        ...mockCreatedEvent({}),
+        id: eventId,
+        status: 'PendingApproval',
+      };
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        const found = INITIAL_EVENTS.find((e) => e.id === eventId);
+        return { ...(found || mockCreatedEvent({})), id: eventId, status: 'PendingApproval' };
+      }
+      throw error;
+    }
+  },
+
+  /**
+   * APPROVED → PUBLISHED
+   * Mutation response may be internal detail shape; re-load via organizer list (FE EventItem).
+   */
+  async publishEvent(eventId: number): Promise<EventItem> {
+    try {
+      const response = await apiClient.post<ApiResponse<unknown>>(`/events/${eventId}/publish`);
+      if (!response.data.success) {
+        throw new Error(response.data.error?.message || 'Failed to publish event');
+      }
+      const owned = await this.getMyEvents({ limit: 50 });
+      const found = owned.find((e) => e.id === eventId);
+      if (found) return found;
+      const detail = await this.getEventById(eventId);
+      if (detail) return { ...detail, status: 'Published' };
+      return {
+        ...mockCreatedEvent({}),
+        id: eventId,
+        status: 'Published',
+      };
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        const found = INITIAL_EVENTS.find((e) => e.id === eventId);
+        return { ...(found || mockCreatedEvent({})), id: eventId, status: 'Published' };
+      }
+      throw error;
+    }
+  },
+
+  /**
+   * Full wizard path: create → ticket types → schedules (best-effort) → submit.
+   */
+  async createAndSubmitEvent(eventData: CreateEventPayload): Promise<EventItem> {
+    const created = await this.createEvent({
+      ...eventData,
+      // Ensure start time is HH:MM for createParser
+      time: extractStartTime(eventData.time),
+    });
+
+    const tiers = eventData.tiers?.length
+      ? eventData.tiers
+      : [
+          {
+            id: 'default',
+            name: 'General Admission',
+            price: eventData.price || 0,
+            capacity: eventData.capacity || 100,
+            remaining: eventData.capacity || 100,
+            perks: [],
+          },
+        ];
+
+    for (const tier of tiers) {
+      await this.createTicketType(created.id, {
+        name: tier.name,
+        price: tier.price,
+        capacity: tier.capacity,
+      });
+    }
+
+    const eventDate = created.date || eventData.date || new Date().toISOString().slice(0, 10);
+    if (eventData.agenda?.length) {
+      for (const item of eventData.agenda) {
+        const schedule = agendaItemToSchedulePayload(eventDate, item);
+        if (!schedule) continue;
+        try {
+          await this.createSchedule(created.id, schedule);
+        } catch {
+          // Agenda is non-blocking for submission; ticket types are the hard requirement.
+        }
+      }
+    }
+
+    return this.submitEvent(created.id);
+  },
 };
+
+function extractStartTime(time?: string): string {
+  if (!time) return '10:00';
+  const match = time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!match) return '10:00';
+  let hours = Number(match[1]);
+  const minutes = match[2];
+  const meridiem = match[3]?.toUpperCase();
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
+}
 
 export default eventsService;

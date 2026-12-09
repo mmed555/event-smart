@@ -38,7 +38,7 @@ import {
   Sponsor,
 } from '../types';
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
-import { eventsService } from '../services/eventsService';
+import { eventsService, getEventsApiErrorMessage } from '../services/eventsService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
 import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
@@ -246,8 +246,12 @@ interface AppContextType {
   submitOrganizerVendorReview: (orderId: string, vendorId: string, rating: number, review: string) => void;
   selectedCommandCenterEventId: number;
   setSelectedCommandCenterEventId: (id: number) => void;
-  publishOrganizerEvent: (eventId: number) => void;
-  submitEventForApproval: (eventData: Partial<EventItem>) => number;
+  organizerEvents: EventItem[];
+  refreshOrganizerEvents: () => Promise<void>;
+  publishOrganizerEvent: (eventId: number) => Promise<void>;
+  submitEventForApproval: (
+    eventData: Partial<EventItem> & Record<string, unknown>
+  ) => Promise<number | null>;
   updateEventTiers: (eventId: number, tiers: TicketTier[]) => void;
   updateEventAgenda: (eventId: number, agenda: AgendaItem[]) => void;
   updateEventSpeakers: (eventId: number, speakers: Speaker[]) => void;
@@ -690,12 +694,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Organizer Portal Domain States (O01 - O25)
   const [activeOrganizerTab, setActiveOrganizerTabState] = useState<OrganizerTab>(initialInfo.orgTab || 'overview');
   const [organizerProfile, setOrganizerProfile] = useState<OrganizerProfile>(DEFAULT_ORGANIZER_PROFILE);
+  const [organizerEvents, setOrganizerEvents] = useState<EventItem[]>(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
   const [gateScans, setGateScans] = useState<GateScanRecord[]>(INITIAL_GATE_SCANS);
   const [gateOpen, setGateOpen] = useState<boolean>(true);
   const [organizerRfqs, setOrganizerRfqs] = useState<OrganizerRFQPayload[]>(INITIAL_ORGANIZER_RFQS);
   const [organizerQuotes, setOrganizerQuotes] = useState<Record<string, OrganizerQuotationComparison[]>>(INITIAL_QUOTATIONS_COMPARISON);
   const [organizerOrders, setOrganizerOrders] = useState<OrganizerServiceOrder[]>(INITIAL_ORGANIZER_ORDERS);
   const [selectedCommandCenterEventId, setSelectedCommandCenterEventId] = useState<number>(1);
+
+  const refreshOrganizerEvents = async () => {
+    try {
+      const remote = await eventsService.getMyEvents({ limit: 50 });
+      setOrganizerEvents(remote);
+      setEvents((prev) => {
+        const byId = new Map(prev.map((e) => [e.id, e]));
+        for (const item of remote) {
+          if (item.status === 'Published' || item.status === 'Active' || !item.status) {
+            byId.set(item.id, item);
+          }
+        }
+        return Array.from(byId.values());
+      });
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        setOrganizerEvents(INITIAL_EVENTS);
+        return;
+      }
+      showToast(getEventsApiErrorMessage(error, 'Failed to load organizer events'), 'err');
+    }
+  };
+
+  // Keep organizer profile + portfolio in sync with the live session.
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'organizer') return;
+    setOrganizerProfile((prev) => ({
+      ...prev,
+      name: currentUser.name || prev.name,
+      email: currentUser.email || prev.email,
+      phone: currentUser.phone || prev.phone,
+      organization: currentUser.company || prev.organization,
+      avatar: currentUser.avatar || prev.avatar,
+    }));
+    void refreshOrganizerEvents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on auth identity only
+  }, [currentUser?.id, currentUser?.role]);
 
   // Sync state when URL pathname/search changes (e.g. Back/Forward or direct link)
   useEffect(() => {
@@ -1356,85 +1398,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('شكراً لك! تم نشر تقييمك لشركة التنفيذ بنجاح.', 'ok');
   };
 
-  const publishOrganizerEvent = (eventId: number) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, status: 'Published' } : e))
-    );
-    showToast('تم نشر الفعالية رسمياً وفتح حجز التذاكر للجمهور!', 'ok');
+  const publishOrganizerEvent = async (eventId: number) => {
+    if (!IS_MOCK_FALLBACK && !getAccessToken()) {
+      showToast('يلزم تسجيل الدخول كمنظم لنشر الفعالية.', 'err');
+      go('auth');
+      return;
+    }
+
+    try {
+      const published = await eventsService.publishEvent(eventId);
+      setOrganizerEvents((prev) =>
+        prev.map((e) => (e.id === eventId ? { ...e, ...published, status: 'Published' } : e))
+      );
+      setEvents((prev) => {
+        const exists = prev.some((e) => e.id === eventId);
+        if (exists) {
+          return prev.map((e) => (e.id === eventId ? { ...e, ...published, status: 'Published' } : e));
+        }
+        return [{ ...published, status: 'Published' }, ...prev];
+      });
+      showToast('تم نشر الفعالية رسمياً وفتح حجز التذاكر للجمهور!', 'ok');
+    } catch (error) {
+      showToast(getEventsApiErrorMessage(error, 'Failed to publish event'), 'err');
+    }
   };
 
-  const submitEventForApproval = (eventData: Partial<EventItem> & Record<string, any>): number => {
-    const newId = events.length + 1;
-    const catName = eventData.cat || eventData.category || 'Technology';
-    const newEvent: EventItem = {
-      id: newId,
-      title: eventData.title || 'فعالية جديدة',
-      titleAr: eventData.titleAr || eventData.title || 'فعالية جديدة',
-      cat: catName,
-      date: eventData.date || '2026-08-15',
-      time: eventData.time || '10:00 AM – 06:00 PM',
-      venue: eventData.venue || 'مركز القاهرة الدولي للمؤتمرات',
-      city: eventData.city || 'Cairo',
-      address: eventData.address || 'El-Nasr Rd, Nasr City',
-      price: eventData.price || 250,
-      left: eventData.left ?? 500,
-      capacity: eventData.capacity || 500,
-      img: eventData.img || eventData.image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80',
-      description: eventData.description || 'وصف الفعالية',
-      descriptionAr: eventData.descriptionAr || 'وصف الفعالية',
-      featured: false,
-      rating: 5.0,
-      status: 'PendingApproval',
-      organizer: organizerProfile.organization,
-      organizerLogo: organizerProfile.avatar,
-      tiers: eventData.tiers || [
-        { id: 't1', name: 'VIP Pass', price: 450, capacity: 100, remaining: 100, perks: ['مقعد أمامي', 'دخول صالة كبار الزوار'] },
-        { id: 't2', name: 'Regular Pass', price: 200, capacity: 400, remaining: 400, perks: ['دخول القاعة العامة'] },
-      ],
-      agenda: eventData.agenda || [
-        { id: 'ag1', time: '09:00 AM', title: 'التسجيل واستقبال الحضور', speaker: 'فريق التنظيم' },
-        { id: 'ag2', time: '10:00 AM', title: 'الكلمة الافتتاحية للمؤتمر', speaker: 'د. كريم فاروق' },
-      ],
-      speakers: eventData.speakers || [],
-      sponsors: eventData.sponsors || [],
-    };
+  const submitEventForApproval = async (
+    eventData: Partial<EventItem> & Record<string, unknown>
+  ): Promise<number | null> => {
+    if (!IS_MOCK_FALLBACK && !getAccessToken()) {
+      showToast('يلزم تسجيل الدخول كمنظم لإنشاء الفعالية.', 'err');
+      go('auth');
+      return null;
+    }
 
-    setEvents((prev) => [newEvent, ...prev]);
+    try {
+      const submitted = await eventsService.createAndSubmitEvent({
+        ...eventData,
+        organizer: organizerProfile.organization,
+      });
 
-    // Also notify Super Admin queue
-    const adminEvent: AdminModerationEvent = {
-      id: newId,
-      title: newEvent.title,
-      titleAr: newEvent.titleAr,
-      category: newEvent.cat,
-      categoryAr: 'تكنولوجيا',
-      organizerName: organizerProfile.organization,
-      organizerEmail: organizerProfile.email,
-      date: newEvent.date,
-      time: newEvent.time || '10:00 AM – 06:00 PM',
-      venue: newEvent.venue,
-      city: newEvent.city,
-      price: newEvent.price,
-      capacity: newEvent.capacity || 500,
-      submittedAt: new Date().toISOString(),
-      status: 'PendingApproval',
-      description: newEvent.description || 'وصف الفعالية',
-      descriptionAr: newEvent.descriptionAr,
-      coverImage: newEvent.img,
-      tiers: newEvent.tiers || [],
-      speakers: newEvent.speakers || [],
-      agenda: newEvent.agenda || [],
-      complianceCheck: {
-        venueConfirmed: true,
-        pricingValid: true,
-        termsAccepted: true,
-        aiContentClean: true,
-      },
-    };
-    setAdminEventsQueue((prev) => [adminEvent, ...prev]);
+      setOrganizerEvents((prev) => {
+        const without = prev.filter((e) => e.id !== submitted.id);
+        return [submitted, ...without];
+      });
 
-    showToast('تم إرسال الفعالية للمراجعة والاعتماد من الإدارة المركزية بنجاح!', 'ok');
-    return newId;
+      const adminEvent: AdminModerationEvent = {
+        id: submitted.id,
+        title: submitted.title,
+        titleAr: submitted.titleAr || submitted.title,
+        category: submitted.cat,
+        categoryAr: submitted.cat,
+        organizerName: organizerProfile.organization,
+        organizerEmail: organizerProfile.email,
+        date: submitted.date,
+        time: submitted.time || '10:00',
+        venue: submitted.venue,
+        city: submitted.city,
+        price: submitted.price,
+        capacity: submitted.capacity || 500,
+        submittedAt: new Date().toISOString(),
+        status: 'PendingApproval',
+        description: submitted.description || 'وصف الفعالية',
+        descriptionAr: submitted.descriptionAr,
+        coverImage: submitted.img,
+        tiers: submitted.tiers || [],
+        speakers: submitted.speakers || [],
+        agenda: submitted.agenda || [],
+        complianceCheck: {
+          venueConfirmed: true,
+          pricingValid: true,
+          termsAccepted: true,
+          aiContentClean: true,
+        },
+      };
+      setAdminEventsQueue((prev) => [adminEvent, ...prev.filter((e) => e.id !== submitted.id)]);
+
+      showToast('تم إرسال الفعالية للمراجعة والاعتماد من الإدارة المركزية بنجاح!', 'ok');
+      return submitted.id;
+    } catch (error) {
+      showToast(getEventsApiErrorMessage(error, 'Failed to submit event for approval'), 'err');
+      return null;
+    }
   };
 
   const updateEventTiers = (eventId: number, tiers: TicketTier[]) => {
@@ -1475,6 +1520,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('eviq-user-profile');
     setCurrentUser(DEFAULT_ATTENDEE_USER);
     setEvents(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
+    setOrganizerEvents(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
+    setOrganizerProfile(DEFAULT_ORGANIZER_PROFILE);
     setFavs([1, 2]);
     sessionStorage.removeItem('eviq-screen');
     go('landing');
@@ -1588,6 +1635,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitOrganizerVendorReview,
         selectedCommandCenterEventId,
         setSelectedCommandCenterEventId,
+        organizerEvents,
+        refreshOrganizerEvents,
         publishOrganizerEvent,
         submitEventForApproval,
         updateEventTiers,
