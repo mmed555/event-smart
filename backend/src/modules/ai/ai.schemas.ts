@@ -3,6 +3,19 @@ import { z } from "zod";
 export const chatInputSchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty").max(1000, "Message cannot exceed 1000 characters"),
   sessionId: z.string().uuid("sessionId must be a valid UUID").optional(),
+  language: z.enum(["ar", "en"]).optional(),
+  currentSlots: z
+    .object({
+      category: z.string().optional(),
+      city: z.string().optional(),
+      budgetMax: z.number().optional(),
+      dateRange: z.string().optional(),
+      format: z.string().optional(),
+    })
+    .partial()
+    .optional(),
+  /** Ignored if present — role always comes from JWT/session. */
+  role: z.string().optional(),
 });
 export type ChatInput = z.infer<typeof chatInputSchema>;
 

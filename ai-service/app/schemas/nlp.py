@@ -26,6 +26,12 @@ class ChatRequest(BaseModel):
         default_factory=list, max_length=MAX_HISTORY_MESSAGES
     )
     locale: Locale = DEFAULT_LOCALE
+    # Injected by Node backend from JWT (never trust client role alone).
+    user_role: str | None = Field(
+        default=None,
+        description="ATTENDEE | ORGANIZER | VENDOR | ADMIN",
+        max_length=32,
+    )
 
 
 class DateRange(BaseModel):

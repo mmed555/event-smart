@@ -13,14 +13,24 @@ export interface AttendanceUpdatePayload {
   timestamp: string;
 }
 
+function readAccessToken(): string | undefined {
+  const token = localStorage.getItem('eviq-jwt-token');
+  return token && token.trim() ? token.trim() : undefined;
+}
+
 export const getSocket = (): Socket => {
   if (!socket) {
+    // Backend dual-mounts `/socket.io` (default) and `/realtime`.
+    // Prefer default path so this client needs no custom `path` option.
     socket = io(SOCKET_URL, {
       autoConnect: false,
       reconnection: true,
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
       transports: ['websocket', 'polling'],
+      auth: (cb) => {
+        cb({ token: readAccessToken() });
+      },
     });
 
     socket.on('connect', () => {
@@ -54,9 +64,19 @@ export const leaveGateRoom = (eventId: number) => {
 
 export const onAttendanceUpdate = (callback: (data: AttendanceUpdatePayload) => void) => {
   const s = getSocket();
-  s.on('attendance_update', callback);
+  const handler = (data: AttendanceUpdatePayload & { checkedInCount?: number }) => {
+    callback({
+      eventId: data.eventId,
+      ticketId: data.ticketId ?? '',
+      attendeeName: data.attendeeName ?? '',
+      admittedCount: data.admittedCount ?? data.checkedInCount ?? 0,
+      totalCapacity: data.totalCapacity,
+      timestamp: data.timestamp ?? new Date().toISOString(),
+    });
+  };
+  s.on('attendance_update', handler);
   return () => {
-    s.off('attendance_update', callback);
+    s.off('attendance_update', handler);
   };
 };
 
