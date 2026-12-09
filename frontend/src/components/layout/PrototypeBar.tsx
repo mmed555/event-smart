@@ -163,6 +163,7 @@ export const PrototypeBar: React.FC = () => {
                   if (r.id === 'attendee' || r.id === 'organizer' || r.id === 'vendor' || r.id === 'admin') {
                     setRole(r.id);
                   }
+                  // Prototype role chips only navigate UI — they do not create a JWT session.
                   go(r.screen, r.id === 'attendee' ? { id: 1 } : {});
                 }}
                 className={clsx(

@@ -41,7 +41,7 @@ import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService } from '../services/eventsService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
-import { IS_MOCK_FALLBACK } from '../services/apiClient';
+import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
 import {
   INITIAL_ADMIN_USERS,
   INITIAL_VENDOR_KYC,
@@ -408,7 +408,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return IS_MOCK_FALLBACK ? DEFAULT_ATTENDEE_USER : null;
   });
 
-  const isAuthenticated = currentUser !== null;
+  // Live mode requires a JWT; PrototypeBar role alone is not a session.
+  const isAuthenticated =
+    currentUser !== null && (IS_MOCK_FALLBACK || Boolean(getAccessToken()));
+
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setCurrentUser(null);
+      setRoleState('attendee');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, []);
 
   const updateUserProfile = (updates: Partial<UserProfile>) => {
     setCurrentUser((prev) => {
@@ -553,6 +564,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(toastMessage, 'ok');
   };
 
+  const requireLiveSession = (): boolean => {
+    if (IS_MOCK_FALLBACK || getAccessToken()) return true;
+    showToast(
+      'يلزم تسجيل الدخول لحجز التذاكر. استخدم شاشة Auth أو أزرار التجربة السريعة.',
+      'err'
+    );
+    go('auth');
+    return false;
+  };
+
   const bookTickets = async (
     eventId: number,
     tierId: string,
@@ -562,6 +583,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<boolean> => {
     const targetEvent = events.find((e) => e.id === eventId);
     if (!targetEvent) return false;
+    if (!requireLiveSession()) return false;
 
     try {
       const bundle = await ticketsService.createBooking({
@@ -595,6 +617,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const activeItems = items.filter((it) => it.quantity > 0);
     if (activeItems.length === 0) return { success: false, bookingId: '' };
+    if (!requireLiveSession()) return { success: false, bookingId: '' };
 
     try {
       const attendeePayload =
