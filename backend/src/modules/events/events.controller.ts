@@ -4,13 +4,13 @@ import { AppError } from "../../common/errors.js";
 import { idParamSchema } from "../../common/pagination.js";
 import { eventsService } from "./events.service.js";
 import {
-  createEventSchema,
   updateEventSchema,
   cancelEventSchema,
   reviewEventSchema,
   publicEventsQuerySchema,
   statusListQuerySchema,
 } from "./events.schemas.js";
+import { resolveCreateEventInput } from "./events.createParser.js";
 
 export const listPublicEvents: RequestHandler = async (req, res, next) => {
   try {
@@ -35,7 +35,7 @@ export const getEventById: RequestHandler = async (req, res, next) => {
 export const createEvent: RequestHandler = async (req, res, next) => {
   try {
     if (!req.user) throw new AppError(401, "UNAUTHORIZED", "Authentication required");
-    const input = createEventSchema.parse(req.body);
+    const input = await resolveCreateEventInput(req.body);
     const event = await eventsService.create(req.user.id, input);
     res.status(201).json(ok(event));
   } catch (err) {

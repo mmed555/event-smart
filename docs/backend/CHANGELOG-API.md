@@ -5,6 +5,25 @@ Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/backend/openapi.ba
 
 ---
 
+## 2026-12-09 — Events / Booking / Check-in presentation aligned to frontend (PR-B)
+
+Additive request aliases and view-model responses for the React web client:
+
+- **`GET /api/v1/events`**, **`GET /api/v1/events/:id`**, **`POST /api/v1/events`**:
+  - Responses use frontend `EventItem` fields (`cat`, `left`, `img`, string `venue`, Title-Case `status`, `tiers`, …).
+  - Query accepts `date` (same-day window) and Title-Case `format`.
+  - Create accepts canonical Zod body **or** FE-like `{ cat, date, venue, img, left, … }` (resolved to category/venue IDs server-side).
+- **`POST /api/v1/bookings`**:
+  - Canonical `{ items:[{ ticketTypeId, quantity }] }` still returns PENDING booking only.
+  - Frontend `{ tierId, quantity }` sets `confirmImmediately`: create + MOCK pay → `{ booking, tickets }` with FE shapes (`qrToken`, Title-Case statuses, string ids).
+- **`POST /api/v1/checkins/verify`**:
+  - Accepts `qrToken` alias for `token`.
+  - Returns HTTP 200 + `data.code` UI mapping (`ADMIT` / `DUPLICATE` / `INVALID` / `REVOKED`) without weakening the atomic transaction.
+
+Risk / rollback: revert presenters/parsers; restore previous DTOs. No Prisma migration. Internal verify scripts that assert relational event DTOs or HTTP 400 on gate deny may need updates.
+
+---
+
 ## 2026-12-09 — Auth presentation aligned to frontend contract (PR-A)
 
 Additive, non-breaking response/request aliases for the React web client (`frontend/src/services/authService.ts`):

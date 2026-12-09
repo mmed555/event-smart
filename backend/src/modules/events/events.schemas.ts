@@ -61,17 +61,36 @@ export const reviewEventSchema = z
 
 export type ReviewEventInput = z.infer<typeof reviewEventSchema>;
 
-export const publicEventsQuerySchema = paginationSchema.extend({
+export const publicEventsQuerySchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const query = { ...(raw as Record<string, unknown>) };
+  // Frontend sends `date=YYYY-MM-DD`; map to an inclusive same-day window.
+  if (query.date && !query.dateFrom && !query.dateTo) {
+    const day = String(query.date).slice(0, 10);
+    query.dateFrom = `${day}T00:00:00.000Z`;
+    query.dateTo = `${day}T23:59:59.999Z`;
+  }
+  if (typeof query.format === "string") {
+    const mapped: Record<string, string> = {
+      "In-Person": "IN_PERSON",
+      Online: "ONLINE",
+      Hybrid: "HYBRID",
+    };
+    query.format = mapped[query.format] ?? query.format;
+  }
+  return query;
+}, paginationSchema.extend({
   category: z.string().trim().min(1).optional(),
   city: z.string().trim().min(1).optional(),
   format: z.enum(FORMATS).optional(),
+  date: z.string().trim().min(1).optional(),
   dateFrom: z.coerce.date().optional(),
   dateTo: z.coerce.date().optional(),
   q: z.string().trim().min(1).max(100).optional(),
   search: z.string().trim().min(1).max(100).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
-});
+}));
 
 export type PublicEventsQuery = z.infer<typeof publicEventsQuerySchema>;
 

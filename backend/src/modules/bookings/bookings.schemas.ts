@@ -10,11 +10,21 @@ export const bookingItemInputSchema = z.object({
   quantity: z.coerce.number().int().min(1, { message: "quantity must be at least 1" }),
 });
 
-export const createBookingSchema = z
+const createBookingCanonicalSchema = z
   .object({
     eventId: z.coerce.number().int().positive({ message: "eventId must be a positive integer" }),
     items: z.array(bookingItemInputSchema).min(1, { message: "items must contain at least one ticket type" }),
     totalAmount: z.any().optional(), // ignored, computed on server
+    /** When true (or inferred from FE body), create+pay and return { booking, tickets }. */
+    confirmImmediately: z.boolean().optional(),
+    attendees: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).optional(),
+          email: z.string().trim().email().optional(),
+        })
+      )
+      .optional(),
   })
   .refine(
     (v) => {
@@ -34,7 +44,29 @@ export const createBookingSchema = z
     }
   );
 
-export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+/**
+ * Accepts either:
+ * - Canonical: `{ eventId, items: [{ ticketTypeId, quantity }] }`
+ * - Frontend: `{ eventId, tierId, quantity, attendees? }` → mapped to items + confirmImmediately
+ */
+export const createBookingSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const body = raw as Record<string, unknown>;
+  if (Array.isArray(body.items)) {
+    return body;
+  }
+  if (body.tierId != null && body.quantity != null) {
+    return {
+      eventId: body.eventId,
+      items: [{ ticketTypeId: body.tierId, quantity: body.quantity }],
+      confirmImmediately: true,
+      attendees: body.attendees,
+    };
+  }
+  return body;
+}, createBookingCanonicalSchema);
+
+export type CreateBookingInput = z.infer<typeof createBookingCanonicalSchema>;
 
 export const payBookingSchema = z
   .object({

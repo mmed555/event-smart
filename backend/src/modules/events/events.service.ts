@@ -22,6 +22,7 @@ import type {
   StatusListQuery,
   ReviewEventInput,
 } from "./events.schemas.js";
+import { presentEventItem } from "./events.presenter.js";
 import type {
   CreateScheduleInput,
   UpdateScheduleInput,
@@ -101,7 +102,16 @@ const eventDetailSelect = {
 
 const listEventSelect = {
   ...eventBaseSelect,
-  ticketTypes: { select: { price: true } },
+  ticketTypes: {
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      capacity: true,
+      availableQuantity: true,
+    },
+    orderBy: [{ price: "asc" }, { id: "asc" }],
+  },
 } satisfies Prisma.EventSelect;
 
 type EventBaseRow = Prisma.EventGetPayload<{ select: typeof eventBaseSelect }>;
@@ -136,10 +146,17 @@ function presentList(e: EventListRow) {
   const base = presentBase(rest as EventBaseRow);
   const prices = ticketTypes.map((t) => Number(t.price));
   const minTicketPrice = prices.length > 0 ? Math.min(...prices) : null;
-  return {
+  return presentEventItem({
     ...base,
+    ticketTypes: ticketTypes.map((t) => ({
+      id: t.id,
+      name: t.name,
+      price: Number(t.price),
+      capacity: t.capacity,
+      availableQuantity: t.availableQuantity,
+    })),
     minTicketPrice,
-  };
+  });
 }
 
 const notFound = () => new AppError(404, "EVENT_NOT_FOUND", "Event not found");
@@ -283,13 +300,13 @@ export class EventsService {
         ).toString()
       : undefined;
 
-    return {
+    return presentEventItem({
       ...detail,
       ratingAverage,
       reviewsCount,
       ...(isFavorite !== undefined && { isFavorite }),
       ...(shareUrl !== undefined && { shareUrl }),
-    };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -320,7 +337,7 @@ export class EventsService {
       },
       select: eventDetailSelect,
     });
-    return presentDetail(event);
+    return presentEventItem(presentDetail(event));
   }
 
   /**

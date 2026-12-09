@@ -17,6 +17,7 @@ import type {
   ListBookingsQuery,
   ListTicketsQuery,
 } from "./bookings.schemas.js";
+import { presentFeBookingBundle } from "./bookings.presenter.js";
 
 function presentBooking(b: any) {
   return {
@@ -567,6 +568,41 @@ export class BookingsService {
 
     const meta: PageMeta = { page: query.page, limit: query.limit, total };
     return { items, meta };
+  }
+
+  /**
+   * Load a confirmed booking with tickets/QR for the frontend { booking, tickets } bundle.
+   */
+  async getFeBookingBundle(customerId: number, bookingId: number, attendee: { name: string; email: string }) {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        items: { include: { ticketType: true } },
+        event: {
+          include: {
+            venue: { select: { name: true, city: true } },
+          },
+        },
+        tickets: {
+          include: {
+            qrTicket: true,
+            ticketType: { select: { name: true, price: true } },
+          },
+        },
+      },
+    });
+
+    if (!booking || booking.customerId !== customerId) {
+      throw new AppError(404, "BOOKING_NOT_FOUND", "Booking not found");
+    }
+
+    return presentFeBookingBundle(
+      {
+        ...booking,
+        totalAmount: Number(booking.totalAmount),
+      },
+      attendee
+    );
   }
 
   /**
