@@ -16,7 +16,7 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const docsDir = path.resolve(__dirname, "../docs");
+const docsDir = path.resolve(__dirname, "../../docs/backend");
 const schemasJsonPath = path.join(docsDir, "ai-contract.schemas.json");
 
 export function generateContractSchemasJson(): string {
@@ -51,15 +51,15 @@ function main() {
 
   if (isCheckMode) {
     if (!fs.existsSync(schemasJsonPath)) {
-      console.error("❌ docs/ai-contract.schemas.json does not exist. Run 'npm run docs:ai'");
+      console.error("❌ docs/backend/ai-contract.schemas.json does not exist. Run 'npm run docs:ai'");
       process.exit(1);
     }
     const current = fs.readFileSync(schemasJsonPath, "utf8");
     if (current !== generated) {
-      console.error("❌ docs/ai-contract.schemas.json is stale or out of date. Run 'npm run docs:ai'");
+      console.error("❌ docs/backend/ai-contract.schemas.json is stale or out of date. Run 'npm run docs:ai'");
       process.exit(1);
     }
-    console.log("✅ docs/ai-contract.schemas.json is up to date");
+    console.log("✅ docs/backend/ai-contract.schemas.json is up to date");
     return;
   }
 

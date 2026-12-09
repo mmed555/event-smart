@@ -1,17 +1,17 @@
 # SmartEvent API Changelog
 
 All notable API changes for mobile and web clients are documented here.
-Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/openapi.baseline.json`.
+Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/backend/openapi.baseline.json`.
 
 ---
 
 ## 2026-12-06 — Baseline (`api-v1.0`)
 - Tagged commit `83f2185` as `api-v1.0` (127 documented OpenAPI 3.1 operations).
-- Added automated breaking-change gate (`npm run api:breaking`, `scripts/check-breaking.ts`) comparing `docs/openapi.json` against `docs/openapi.baseline.json`.
+- Added automated breaking-change gate (`npm run api:breaking`, `scripts/check-breaking.ts`) comparing `docs/backend/openapi.json` against `docs/backend/openapi.baseline.json`.
 
 ## 2026-12-06 — Item 1: Socket.IO Event Documentation Alignment
 - **No runtime breaking change** (code already used `join_event`, `attendance_update`, `notification`).
-- Updated OpenAPI description (`src/docs/openapi.ts` / `docs/openapi.json`) from shared constants (`src/realtime/events.ts`):
+- Updated OpenAPI description (`src/docs/openapi.ts` / `docs/backend/openapi.json`) from shared constants (`src/realtime/events.ts`):
   - **Path**: `/realtime` (handshake auth: `{ auth: { token: "<JWT>" } }`; every connected user automatically joins `user:<userId>`).
   - **Client → Server `join_event`**:
     - Payload: `{ "eventId": 42 }`

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { docsPath } from "./lib/docsPaths.js";
 
 const root = process.cwd();
-const tracePath = path.resolve(root, "docs", "traceability.md");
-const openApiPath = path.resolve(root, "docs", "openapi.json");
+const tracePath = docsPath("traceability.md");
+const openApiPath = docsPath("openapi.json");
 
 const traceText = fs.readFileSync(tracePath, "utf-8");
 const openApi = JSON.parse(fs.readFileSync(openApiPath, "utf-8"));
@@ -49,7 +50,7 @@ for (const [idx, line] of traceText.split("\n").entries()) {
     checkedEndpoints++;
     const key = `${epMatch[1]} ${epMatch[2]}`;
     if (!validEndpoints.has(key)) {
-      console.error(`❌ Line ${idx + 1} (${id}): Endpoint '${key}' not found in docs/openapi.json`);
+      console.error(`❌ Line ${idx + 1} (${id}): Endpoint '${key}' not found in docs/backend/openapi.json`);
       failures++;
     }
   }
@@ -83,4 +84,4 @@ console.log(`Traceability Check: ${checkedEndpoints} endpoint references, ${chec
 if (failures > 0) {
   process.exit(1);
 }
-console.log("✅ PASS: All referenced endpoints and test names in docs/traceability.md are valid.");
+console.log("✅ PASS: All referenced endpoints and test names in docs/backend/traceability.md are valid.");

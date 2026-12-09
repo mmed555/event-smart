@@ -3,7 +3,7 @@
   "info": {
     "title": "SmartEvent Backend API",
     "version": "1.0.0",
-    "description": "REST API for the SmartEvent platform (Event Management, Ticketing, QR Check-in, B2B Vendor Marketplace, Notifications, Analytics, and AI Assistant).\n\n### Unified Response Envelope\nAll JSON responses use `{ success: true, data, meta? }` on success or `{ success: false, error: { code, message, details?, requestId }, requestId }` on failure.\n\n### Real-Time Socket.IO Events\n- Connect to the HTTP server at path `/realtime` with Socket.IO `auth: { token: '<JWT>' }` (requires `ACTIVE` user).\n- Automatically joins room `user:<id>` for real-time `notification` events (`{ id?, type, title, message, actionUrl, createdAt }`).\n- Organizers/Admins may emit `join_event` (`{ eventId }`, ack `{ success, error? }`) to join room `event:<id>` and receive live `attendance_update` events (`{ eventId, checkedInCount, totalCapacity }`).\n\n### Internal AI Microservice Contract\nSee `docs/ai-contract.md` and `docs/ai-contract.schemas.json` for the internal FastAPI/stub contract."
+    "description": "REST API for the SmartEvent platform (Event Management, Ticketing, QR Check-in, B2B Vendor Marketplace, Notifications, Analytics, and AI Assistant).\n\n### Unified Response Envelope\nAll JSON responses use `{ success: true, data, meta? }` on success or `{ success: false, error: { code, message, details?, requestId }, requestId }` on failure.\n\n### Real-Time Socket.IO Events\n- Connect to the HTTP server with Socket.IO `auth: { token: '<JWT>' }` (requires `ACTIVE` user).\n- Automatically joins room `user:<userId>` for real-time `notification` events (`{ id, type, title, message, actionUrl, isRead, createdAt }`).\n- Organizers/Admins may emit `join:event` (`{ eventId }`) and `leave:event` (`{ eventId }`) to receive live `attendance:update` events (`{ eventId, checkedInCount, capacity }`).\n\n### Internal AI Microservice Contract\nSee `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI/stub contract."
   },
   "servers": [
     {
@@ -310,61 +310,6 @@
                 },
                 "required": [
                   "token"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/resend-verification": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Resend email verification link",
-        "description": "Re-sends a verification email for unverified accounts. Always returns the same 200 payload regardless of whether the email exists or is already verified. Subject to a 60-second per-email cooldown, 5 requests/hour per email, and the standard auth IP rate limit.",
-        "security": [],
-        "x-auth": "public",
-        "x-rate-limit": {
-          "max": 10,
-          "windowMs": 900000,
-          "scope": "ip"
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnifiedSuccessEnvelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest400"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests429"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                  }
-                },
-                "required": [
-                  "email"
                 ],
                 "additionalProperties": false
               }
@@ -1135,101 +1080,6 @@
             "$ref": "#/components/responses/NotFound404"
           }
         }
-      },
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Create a user directly (ACTIVE; optional password or 48h set-password email)",
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-auth": "bearer",
-        "x-roles": [
-          "ADMIN"
-        ],
-        "x-permission": "admin.users.manage",
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnifiedSuccessEnvelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict409"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 120
-                  },
-                  "email": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                  },
-                  "phone": {
-                    "type": "string",
-                    "minLength": 5,
-                    "maxLength": 30
-                  },
-                  "role": {
-                    "type": "string",
-                    "enum": [
-                      "ATTENDEE",
-                      "ORGANIZER",
-                      "VENDOR",
-                      "ADMIN"
-                    ]
-                  },
-                  "password": {
-                    "type": "string",
-                    "minLength": 8,
-                    "allOf": [
-                      {
-                        "pattern": "[A-Za-z]"
-                      },
-                      {
-                        "pattern": "[0-9]"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "name",
-                  "email",
-                  "role"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/admin/users/{id}/status": {
@@ -1365,95 +1215,6 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest400"
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Events"
-        ],
-        "summary": "Create a venue (idempotent on name + city; 201 created, 200 existing)",
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-auth": "bearer",
-        "x-roles": [
-          "ORGANIZER",
-          "ADMIN"
-        ],
-        "x-permission": "events.create",
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnifiedSuccessEnvelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden403"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests429"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 200
-                  },
-                  "address": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 255
-                  },
-                  "city": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 100
-                  },
-                  "capacity": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 1000000
-                  },
-                  "latitude": {
-                    "type": "number",
-                    "minimum": -90,
-                    "maximum": 90
-                  },
-                  "longitude": {
-                    "type": "number",
-                    "minimum": -180,
-                    "maximum": 180
-                  }
-                },
-                "required": [
-                  "name",
-                  "address",
-                  "city"
-                ],
-                "additionalProperties": false
-              }
-            }
           }
         }
       }
@@ -2314,8 +2075,7 @@
                 "properties": {
                   "reason": {
                     "type": "string",
-                    "minLength": 3,
-                    "maxLength": 500
+                    "minLength": 3
                   }
                 },
                 "required": [

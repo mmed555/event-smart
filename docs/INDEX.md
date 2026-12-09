@@ -28,10 +28,17 @@ event-smart/
 │   ├── adr/                            # Architecture Decision Records
 │   │   ├── 0001-modular-monolith-with-fastapi-ai.md
 │   │   └── 0002-advisory-ai-golden-rule-and-fallback.md
-│   └── agents/                         # Agent skill configuration
-│       ├── issue-tracker.md            # GitHub Issues via gh CLI
-│       ├── triage-labels.md            # Canonical triage label vocabulary
-│       └── domain.md                   # Domain doc consumer rules
+│   ├── agents/                         # Agent skill configuration
+│   │   ├── issue-tracker.md            # GitHub Issues via gh CLI
+│   │   ├── triage-labels.md            # Canonical triage label vocabulary
+│   │   └── domain.md                   # Domain doc consumer rules
+│   └── backend/                        # Backend API docs, contracts, evidence, demos
+│       ├── architecture.md             # Backend module/sequence diagrams
+│       ├── openapi.json                # Generated OpenAPI 3.1 snapshot
+│       ├── ai-contract.md              # Internal AI HTTP contract
+│       ├── traceability.md             # Requirements → endpoints → tests
+│       ├── evidence/                   # Verification evidence packs
+│       └── ...
 │
 ├── .github/                            # GitHub repository configuration
 │   ├── workflows/
@@ -63,6 +70,25 @@ event-smart/
 | [`docs/AI_ROADMAP.md`](./AI_ROADMAP.md) | Comprehensive engineering guide & implementation roadmap for the AI Microservice |
 | [`GLOSSARY.md`](../GLOSSARY.md) | Canonical domain vocabulary — the single source of naming truth |
 | [`docs/adr/`](./adr/) | Architecture Decision Records for significant, hard-to-reverse technical choices |
+| [`docs/backend/`](./backend/) | Backend OpenAPI, AI contract, traceability, demo scripts, defense notes, and verification evidence |
+
+---
+
+## 🔧 Backend Implementation Docs
+
+| Document | Purpose |
+|---|---|
+| [`docs/backend/architecture.md`](./backend/architecture.md) | Backend component diagrams, state machines, and module map |
+| [`docs/backend/openapi.json`](./backend/openapi.json) | Generated OpenAPI 3.1 API snapshot |
+| [`docs/backend/CHANGELOG-API.md`](./backend/CHANGELOG-API.md) | API changelog and baseline notes |
+| [`docs/backend/ai-contract.md`](./backend/ai-contract.md) | Internal FastAPI/stub AI HTTP contract (advisory-only) |
+| [`docs/backend/traceability.md`](./backend/traceability.md) | Requirements → endpoints/tables → verify scripts |
+| [`docs/backend/deviations.md`](./backend/deviations.md) | Phase 1 spec vs implementation deviations |
+| [`docs/backend/demo-script.md`](./backend/demo-script.md) | Live demo walkthrough (Arabic) |
+| [`docs/backend/demo-accounts.md`](./backend/demo-accounts.md) | Isolated `smartevent_demo` account roster |
+| [`docs/backend/defense-notes.md`](./backend/defense-notes.md) | Defense memo with cited evidence |
+| [`docs/backend/perf-results.md`](./backend/perf-results.md) | NFR-04 performance measurements |
+| [`docs/backend/evidence/`](./backend/evidence/) | Dated verification evidence packs |
 
 ---
 

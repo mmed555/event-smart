@@ -2,7 +2,7 @@
 
 > **المدة الإجمالية المقترحة:** 15 – 20 دقيقة  
 > **قاعدة البيانات المعزولة:** `smartevent_demo` فقط (كل السكربتات ترفض العمل إذا لم يكن اسم القاعدة `smartevent_demo` أو إذا كان `NODE_ENV=production`).  
-> **مرجع الحسابات:** [docs/demo-accounts.md](demo-accounts.md) (كلمة المرور الموحدة لحسابات العرض: `Demo12345!`).
+> **مرجع الحسابات:** [docs/backend/demo-accounts.md](demo-accounts.md) (كلمة المرور الموحدة لحسابات العرض: `Demo12345!`).
 
 ---
 
@@ -18,7 +18,7 @@ npm run demo:reset
 المخرج المتوقع (نسخة فعلية من التشغيل):
 ```text
 ✅ Demo database 'smartevent_demo' seeded cleanly in 13.62s.
-📄 Accounts written to docs/demo-accounts.md
+📄 Accounts written to docs/backend/demo-accounts.md
 DEMO OK
 ```
 
@@ -223,7 +223,7 @@ DEMO OK
 
 ## 7. الخاتمة: الاختبارات والأمان والأداء (الدقيقة 17 – 20)
 
-- أشر إلى نتائج التحقق الآلي المجمعة في [docs/defense-notes.md](defense-notes.md) و[docs/perf-results.md](perf-results.md):
+- أشر إلى نتائج التحقق الآلي المجمعة في [docs/backend/defense-notes.md](defense-notes.md) و[docs/backend/perf-results.md](perf-results.md):
   - اختبارات شاملة (`npm run verify:all`) تغطي الأمان (`verify:security`)، التوثيق (`verify:docs`)، التتبع (`trace:check`)، واختبارات الأداء `NFR-04` على 20 ألف مستخدم و60 ألف حجز.
 
 ---

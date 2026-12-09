@@ -17,7 +17,7 @@ flowchart LR
   Modules -->|KYC PDF/PNG/JPEG| LocalDisk[("storage/kyc/")]
 ```
 
-For detailed sequence diagrams and state machines, see [docs/architecture.md](docs/architecture.md).
+For detailed sequence diagrams and state machines, see [docs/backend/architecture.md](../docs/backend/architecture.md).
 
 ---
 
@@ -139,7 +139,7 @@ For detailed sequence diagrams and state machines, see [docs/architecture.md](do
 | `prisma:generate` | `prisma generate` | Regenerate Prisma Client into `src/generated/prisma`. |
 | `db:check` | `tsx src/scripts/db-check.ts` | Verify MariaDB/MySQL connectivity and version. |
 | `db:seed` | `prisma db seed` | Idempotently seed roles, permissions, categories, venues, services, and admin. |
-| `docs:ai` | `tsx scripts/generate-ai-docs.ts` | Regenerate `docs/ai-contract.schemas.json`. |
+| `docs:ai` | `tsx scripts/generate-ai-docs.ts` | Regenerate `docs/backend/ai-contract.schemas.json`. |
 | `ai:stub` | `tsx ai-stub/server.ts` | Run the deterministic AI microservice stub on port 8000. |
 | `test:db:reset` | `tsx scripts/test-db-reset.ts` | Drop/recreate `smartevent_test`, apply migrations, and run base seed. |
 | `verify:events` | `tsx scripts/verify-events.ts` | Verify categories, venues, events, schedules, speakers, sponsors, ticket types, cancel cascade. |
@@ -157,17 +157,17 @@ For detailed sequence diagrams and state machines, see [docs/architecture.md](do
 | `verify:security` | `tsx scripts/verify-security.ts` | Verify production env validation, CORS, 100 KB limit, log redaction, error sanitization. |
 | `verify:docs` | `tsx scripts/verify-docs.ts` | Verify OpenAPI 3.1 validity, 130-route Express parity, RBAC slugs, rate limits, auth, Socket.IO events. |
 | `verify:disputes` | `tsx scripts/verify-disputes.ts` | Verify booking & service-order disputes, contract DISPUTED transition, admin resolution. |
-| `api:breaking` | `tsx scripts/check-breaking.ts` | Verify zero breaking OpenAPI changes against `docs/openapi.baseline.json` (plus 5 self-tests). |
-| `trace:check` | `tsx scripts/trace-check.ts` | Verify all endpoint & test references in `docs/traceability.md`. |
+| `api:breaking` | `tsx scripts/check-breaking.ts` | Verify zero breaking OpenAPI changes against `docs/backend/openapi.baseline.json` (plus 5 self-tests). |
+| `trace:check` | `tsx scripts/trace-check.ts` | Verify all endpoint & test references in `docs/backend/traceability.md`. |
 | `docs:citations` | `tsx scripts/check-citations.ts` | Verify all `file:line` citations in docs and `SUMMARY.md` sum check. |
-| `evidence` | `tsx scripts/evidence.ts` | Run all 17 verification suites, scan for secrets, and write `docs/evidence/<UTC date>/`. |
+| `evidence` | `tsx scripts/evidence.ts` | Run all 17 verification suites, scan for secrets, and write `docs/backend/evidence/<UTC date>/`. |
 | `audit:prod` | `npm audit --omit=dev` | Run npm vulnerability audit on production dependencies. |
 | `verify:all` | *(runs all 17 verification scripts)* | Full end-to-end verification suite. |
 | `perf:seed` | `tsx scripts/perf/seed-perf.ts` | Seed isolated benchmark dataset (~20k users, 60k bookings, 200k notifications). |
 | `perf:measure` | `tsx scripts/perf/measure.ts` | Run NFR-04 sequential and 20x concurrent latency benchmarks. |
 | `dev:reset` | `tsx scripts/dev-reset.ts` | Recreate the development `smartevent` database from migrations + base seed only (requires `--yes`; refuses `NODE_ENV=production` or any database other than `smartevent`). Note: `smartevent` currently contains thousands of leftover test rows; use `demo:reset` (`smartevent_demo`) as the recommended database for frontend work. |
 | `verify:dev-reset` | `tsx scripts/verify-dev-reset.ts` | Verify `dev:reset` safety guards (missing `--yes`, wrong DB name, `NODE_ENV=production`, empty URL) without touching `smartevent`. |
-| `demo:reset` | `tsx scripts/demo/reset.ts` | Reset & deterministically seed isolated `smartevent_demo` database + `docs/demo-accounts.md` (recommended database for frontend work). |
+| `demo:reset` | `tsx scripts/demo/reset.ts` | Reset & deterministically seed isolated `smartevent_demo` database + `docs/backend/demo-accounts.md` (recommended database for frontend work). |
 | `demo:server` | `tsx scripts/demo/server.ts` | Start isolated demo API (4000) + AI stub (8000) + Swagger UI (`/api/docs`) on `smartevent_demo`. |
 | `demo:check` | `tsx scripts/demo/check.ts` | Verify `smartevent_demo` counts, health, and sample API queries. |
 | `demo:concurrency` | `tsx scripts/demo/concurrency.ts` | Live 20-thread atomic seat race on a 5-seat event (`5x 201`, `15x 409`). |
@@ -176,18 +176,18 @@ For detailed sequence diagrams and state machines, see [docs/architecture.md](do
 | `demo:ai` | `tsx scripts/demo/ai.ts` | Live Arabic/English AI chat, circuit breaker opening, fallback, and recovery. |
 | `demo:market` | `tsx scripts/demo/market.ts` | Live B2B RFQ bidding, vendor matching, award, and service order lifecycle. |
 
-See [docs/demo-script.md](docs/demo-script.md) (Arabic defense walkthrough) and [docs/demo-accounts.md](docs/demo-accounts.md).
+See [docs/backend/demo-script.md](../docs/backend/demo-script.md) (Arabic defense walkthrough) and [docs/backend/demo-accounts.md](../docs/backend/demo-accounts.md).
 
 ---
 
 ## API Documentation
 
 - **Swagger UI**: `http://localhost:4000/api/docs` (available when `NODE_ENV !== "production"` or `API_DOCS_ENABLED=true`)
-- **OpenAPI 3.1 JSON**: `http://localhost:4000/api/docs.json` and [docs/openapi.json](docs/openapi.json)
-- **API Changelog & Baseline**: [docs/CHANGELOG-API.md](docs/CHANGELOG-API.md) and [docs/openapi.baseline.json](docs/openapi.baseline.json) (`api-v1.0`)
-- **Internal AI Contract**: [docs/ai-contract.md](docs/ai-contract.md) and [docs/ai-contract.schemas.json](docs/ai-contract.schemas.json)
-- **Requirements Traceability**: [docs/traceability.md](docs/traceability.md)
-- **Phase 1 Deviations**: [docs/deviations.md](docs/deviations.md)
+- **OpenAPI 3.1 JSON**: `http://localhost:4000/api/docs.json` and [docs/backend/openapi.json](../docs/backend/openapi.json)
+- **API Changelog & Baseline**: [docs/backend/CHANGELOG-API.md](../docs/backend/CHANGELOG-API.md) and [docs/backend/openapi.baseline.json](../docs/backend/openapi.baseline.json) (`api-v1.0`)
+- **Internal AI Contract**: [docs/backend/ai-contract.md](../docs/backend/ai-contract.md) and [docs/backend/ai-contract.schemas.json](../docs/backend/ai-contract.schemas.json)
+- **Requirements Traceability**: [docs/backend/traceability.md](../docs/backend/traceability.md)
+- **Phase 1 Deviations**: [docs/backend/deviations.md](../docs/backend/deviations.md)
 
 ---
 
@@ -212,7 +212,7 @@ DATABASE_URL="mysql://smartevent:smartevent@localhost:3306/smartevent_perf" npm 
 DATABASE_URL="mysql://smartevent:smartevent@localhost:3306/smartevent_perf" npm run perf:measure
 ```
 
-Latest measurements and `EXPLAIN` plans are recorded in [docs/perf-results.md](docs/perf-results.md).
+Latest measurements and `EXPLAIN` plans are recorded in [docs/backend/perf-results.md](../docs/backend/perf-results.md).
 
 ---
 
