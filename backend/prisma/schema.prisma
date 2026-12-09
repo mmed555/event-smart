@@ -1,0 +1,930 @@
+// SmartEvent Prisma schema
+// Docs: https://www.prisma.io/docs/orm/v7/prisma-schema/overview
+//
+// The connection URL lives in prisma7.config.ts (Prisma 7 no longer allows `url` here).
+// Runtime connections go through the @prisma/adapter-mariadb driver adapter (see src/lib/prisma.ts).
+//
+// Conventions: PascalCase models / camelCase fields in code, snake_case tables / columns in MySQL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ============================================================================
+// Domain 1: Identity, Roles & Permissions
+// ============================================================================
+
+enum RoleName {
+  ATTENDEE
+  ORGANIZER
+  VENDOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+model Role {
+  id        Int      @id @default(autoincrement())
+  name      RoleName @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int     @id @default(autoincrement())
+  slug        String  @unique @db.VarChar(100)
+  module      String  @db.VarChar(50)
+  description String? @db.VarChar(255)
+
+  roles RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int @map("role_id")
+  permissionId Int @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  // Composite PK also serves as the index for role_id lookups.
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id              Int        @id @default(autoincrement())
+  email           String     @unique @db.VarChar(255)
+  passwordHash    String     @map("password_hash") @db.VarChar(255)
+  name            String     @db.VarChar(150)
+  phone           String?    @db.VarChar(30)
+  roleId          Int        @map("role_id")
+  status          UserStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // A role cannot be deleted while users still reference it.
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  customer         Customer?
+  organizer        Organizer?
+  executionCompany ExecutionCompany?
+
+  refreshTokens           RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  checkins                Checkin[]
+  notifications           Notification[]
+  notificationPreference  NotificationPreference?
+  reviews                 Review[]
+  reportedDisputes        Dispute[] @relation("DisputeReporter")
+  resolvedDisputes        Dispute[] @relation("DisputeResolver")
+  createdVenues           Venue[]   @relation("VenueCreator")
+  cancelledEvents         Event[]   @relation("EventCanceller")
+
+  @@index([roleId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Role-specific profiles (1-1 with User, PK = FK)
+// ---------------------------------------------------------------------------
+
+model Customer {
+  userId          Int     @id @map("user_id")
+  preferencesJson Json?   @map("preferences_json")
+  city            String? @db.VarChar(100)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bookings           Booking[]
+  waitingListEntries WaitingListEntry[]
+  favorites          Favorite[]
+  aiConversations    AiConversation[]
+  aiRecommendations  AiRecommendation[]
+
+  @@index([city])
+  @@map("customers")
+}
+
+model Organizer {
+  userId           Int     @id @map("user_id")
+  organizationName String  @map("organization_name") @db.VarChar(200)
+  bio              String? @db.Text
+  website          String? @db.VarChar(255)
+  logoPath         String? @map("logo_path") @db.VarChar(500)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Prisma-only back-relation (no column in `organizers`).
+  events   Event[]
+  speakers Speaker[]
+  serviceRequests ServiceRequest[]
+
+  @@map("organizers")
+}
+
+model ExecutionCompany {
+  userId                 Int                @id @map("user_id")
+  companyName            String             @map("company_name") @db.VarChar(200)
+  contactPerson          String             @map("contact_person") @db.VarChar(150)
+  location               String             @db.VarChar(255)
+  serviceAreasJson       Json?              @map("service_areas_json")
+  commercialRegisterPath String?            @map("commercial_register_path") @db.VarChar(500)
+  taxCardPath            String?            @map("tax_card_path") @db.VarChar(500)
+  verificationStatus     VerificationStatus @default(PENDING) @map("verification_status")
+  rejectionReason        String?            @map("rejection_reason") @db.Text
+  kycSubmittedAt         DateTime?          @map("kyc_submitted_at")
+  reviewedAt             DateTime?          @map("reviewed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services CompanyService[]
+  quotations Quotation[]
+  reviews    Review[]
+
+  @@index([verificationStatus])
+  @@map("execution_companies")
+}
+
+
+// ---------------------------------------------------------------------------
+// Auth token tables. Only a SHA-256 hex hash of each token is stored (64 chars),
+// never the raw token.
+// ---------------------------------------------------------------------------
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// ============================================================================
+// Domain 2: Events (core). Schedules, speakers and sponsors come in Step 5.
+// ============================================================================
+
+enum EventFormat {
+  IN_PERSON
+  ONLINE
+  HYBRID
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PUBLISHED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model EventCategory {
+  id   Int     @id @default(autoincrement())
+  name String  @db.VarChar(100)
+  slug String  @unique @db.VarChar(100)
+  icon String? @db.VarChar(100)
+
+  events Event[]
+
+  @@map("event_categories")
+}
+
+model Venue {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  address     String   @db.VarChar(255)
+  city        String   @db.VarChar(100)
+  latitude    Decimal? @db.Decimal(10, 8)
+  longitude   Decimal? @db.Decimal(11, 8)
+  capacity    Int?
+  createdById Int?     @map("created_by_id")
+
+  createdBy User?   @relation("VenueCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  events    Event[]
+
+  @@unique([name, city])
+  @@index([city])
+  @@index([createdById])
+  @@map("venues")
+}
+
+model Event {
+  id                 Int         @id @default(autoincrement())
+  organizerId        Int         @map("organizer_id")
+  categoryId         Int         @map("category_id")
+  venueId            Int?        @map("venue_id")
+  title              String      @db.VarChar(255)
+  description        String      @db.Text
+  format             EventFormat
+  coverImagePath     String?     @map("cover_image_path") @db.VarChar(500)
+  capacity           Int
+  startAt            DateTime    @map("start_at")
+  endAt              DateTime    @map("end_at")
+  status             EventStatus @default(DRAFT)
+  rejectionReason    String?     @map("rejection_reason") @db.Text
+  cancellationReason String?     @map("cancellation_reason") @db.Text
+  cancelledById      Int?        @map("cancelled_by_id")
+  publishedAt        DateTime?   @map("published_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+
+  organizer   Organizer     @relation(fields: [organizerId], references: [userId], onDelete: Restrict)
+  cancelledBy User?         @relation("EventCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+  category    EventCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  venue       Venue?        @relation(fields: [venueId], references: [id], onDelete: Restrict)
+
+  schedules          EventSchedule[]
+  speakers           EventSpeaker[]
+  sponsors           Sponsor[]
+  ticketTypes        TicketType[]
+  bookings           Booking[]
+  waitingListEntries WaitingListEntry[]
+  favorites          Favorite[]
+  aiRecommendations  AiRecommendation[]
+  checkins           Checkin[]
+  serviceRequests    ServiceRequest[]
+  reviews            Review[]
+  analytics          EventAnalytics?
+
+  @@index([status])
+  @@index([status, startAt])
+  @@index([organizerId, status])
+  @@index([startAt])
+  @@index([categoryId])
+  @@index([organizerId])
+  @@index([venueId])
+  @@map("events")
+}
+
+model EventSchedule {
+  id           Int      @id @default(autoincrement())
+  eventId      Int      @map("event_id")
+  title        String   @db.VarChar(255)
+  startAt      DateTime @map("start_at")
+  endAt        DateTime @map("end_at")
+  locationRoom String?  @map("location_room") @db.VarChar(100)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@map("event_schedules")
+}
+
+model Speaker {
+  id          Int      @id @default(autoincrement())
+  organizerId Int      @map("organizer_id")
+  name        String   @db.VarChar(150)
+  bio         String?  @db.Text
+  photoPath   String?  @map("photo_path") @db.VarChar(500)
+  cvPath      String?  @map("cv_path") @db.VarChar(500)
+  linkedinUrl String?  @map("linkedin_url") @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  organizer Organizer      @relation(fields: [organizerId], references: [userId], onDelete: Cascade)
+  events    EventSpeaker[]
+
+  @@index([organizerId])
+  @@map("speakers")
+}
+
+model EventSpeaker {
+  eventId   Int @map("event_id")
+  speakerId Int @map("speaker_id")
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  speaker Speaker @relation(fields: [speakerId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, speakerId])
+  @@index([speakerId])
+  @@map("event_speakers")
+}
+
+model Sponsor {
+  id       Int     @id @default(autoincrement())
+  eventId  Int     @map("event_id")
+  name     String  @db.VarChar(150)
+  logoPath String? @map("logo_path") @db.VarChar(500)
+  tier     String? @db.VarChar(50)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@map("sponsors")
+}
+
+model TicketType {
+  id                Int      @id @default(autoincrement())
+  eventId           Int      @map("event_id")
+  name              String   @db.VarChar(100)
+  price             Decimal  @db.Decimal(10, 2)
+  capacity          Int
+  availableQuantity Int      @map("available_quantity")
+  cancellable       Boolean  @default(true)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  bookingItems BookingItem[]
+  tickets      Ticket[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+  @@map("ticket_types")
+}
+
+// ---------------------------------------------------------------------------
+// Domain 3: Bookings, Tickets, Payments & Waiting List
+// ---------------------------------------------------------------------------
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+
+enum TicketStatus {
+  RESERVED
+  CONFIRMED
+  USED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  MOCK
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum WaitingListStatus {
+  WAITING
+  NOTIFIED
+  CANCELLED
+}
+
+model Booking {
+  id          Int           @id @default(autoincrement())
+  customerId  Int           @map("customer_id")
+  eventId     Int           @map("event_id")
+  totalAmount Decimal       @map("total_amount") @db.Decimal(10, 2)
+  status      BookingStatus @default(PENDING)
+  expiresAt   DateTime?     @map("expires_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  customer Customer      @relation(fields: [customerId], references: [userId], onDelete: Restrict)
+  event    Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  items    BookingItem[]
+  tickets  Ticket[]
+  payments Payment[]
+  disputes Dispute[]
+
+  @@index([customerId])
+  @@index([customerId, createdAt])
+  @@index([eventId])
+  @@index([eventId, status])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([createdAt])
+  @@map("bookings")
+}
+
+model BookingItem {
+  id           Int      @id @default(autoincrement())
+  bookingId    Int      @map("booking_id")
+  ticketTypeId Int      @map("ticket_type_id")
+  quantity     Int
+  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
+
+  booking    Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([ticketTypeId])
+  @@map("booking_items")
+}
+
+model Ticket {
+  id           Int          @id @default(autoincrement())
+  bookingId    Int          @map("booking_id")
+  ticketTypeId Int          @map("ticket_type_id")
+  ticketCode   String       @unique @map("ticket_code") @db.VarChar(50)
+  status       TicketStatus @default(CONFIRMED)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  booking    Booking    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+  qrTicket   QrTicket?
+  checkin    Checkin?
+
+  @@index([bookingId])
+  @@index([ticketTypeId])
+  @@index([ticketTypeId, status])
+  @@index([status])
+  @@map("tickets")
+}
+
+model QrTicket {
+  id          Int      @id @default(autoincrement())
+  ticketId    Int      @unique @map("ticket_id")
+  token       String   @unique @db.VarChar(500)
+  issuedAt    DateTime @default(now()) @map("issued_at")
+  qrImagePath String?  @map("qr_image_path") @db.VarChar(500)
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("qr_tickets")
+}
+
+model Payment {
+  id                Int             @id @default(autoincrement())
+  bookingId         Int             @map("booking_id")
+  amount            Decimal         @db.Decimal(10, 2)
+  provider          PaymentProvider
+  providerReference String?         @unique @map("provider_reference") @db.VarChar(100)
+  status            PaymentStatus   @default(PENDING)
+  paidAt            DateTime?       @map("paid_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([bookingId, status, createdAt, amount])
+  @@index([status])
+  @@index([status, amount])
+  @@map("payments")
+}
+
+model WaitingListEntry {
+  id         Int               @id @default(autoincrement())
+  eventId    Int               @map("event_id")
+  customerId Int               @map("customer_id")
+  status     WaitingListStatus @default(WAITING)
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+
+  @@unique([eventId, customerId])
+  @@index([eventId])
+  @@index([customerId])
+  @@index([status])
+  @@map("waiting_list_entries")
+}
+
+model Checkin {
+  id          Int      @id @default(autoincrement())
+  ticketId    Int      @unique @map("ticket_id")
+  eventId     Int      @map("event_id")
+  checkedInBy Int      @map("checked_in_by")
+  checkedInAt DateTime @default(now()) @map("checked_in_at")
+  gateNumber  String?  @map("gate_number") @db.VarChar(20)
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  event     Event  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  checkedBy User   @relation(fields: [checkedInBy], references: [id], onDelete: Restrict)
+
+  @@index([eventId])
+  @@index([checkedInBy])
+  @@map("checkins")
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace Service Taxonomy & Vendor Catalog
+// ---------------------------------------------------------------------------
+
+model ServiceCategory {
+  id       Int       @id @default(autoincrement())
+  name     String    @db.VarChar(100)
+  icon     String?   @db.VarChar(255)
+  services Service[]
+
+  @@map("service_categories")
+}
+
+model Service {
+  id          Int      @id @default(autoincrement())
+  categoryId  Int      @map("category_id")
+  name        String   @db.VarChar(150)
+  description String?  @db.Text
+
+  category        ServiceCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  companyServices CompanyService[]
+  serviceRequests ServiceRequest[]
+
+  @@unique([categoryId, name])
+  @@index([categoryId])
+  @@map("services")
+}
+
+model CompanyService {
+  id               Int      @id @default(autoincrement())
+  companyId        Int      @map("company_id")
+  serviceId        Int      @map("service_id")
+  pricingReference String?  @map("pricing_reference") @db.VarChar(255)
+  description      String?  @db.Text
+  isAvailable      Boolean  @default(true) @map("is_available")
+
+  company ExecutionCompany @relation(fields: [companyId], references: [userId], onDelete: Cascade)
+  service Service          @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, serviceId])
+  @@index([companyId])
+  @@index([serviceId])
+  @@map("company_services")
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace RFQs, Quotations, Contracts & Service Orders
+// ---------------------------------------------------------------------------
+
+enum RfqStatus {
+  OPEN
+  CLOSED
+  AWARDED
+  EXPIRED
+}
+
+enum QuotationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum ContractStatus {
+  ACTIVE
+  FULFILLED
+  DISPUTED
+  CANCELLED
+}
+
+enum ServiceOrderStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ServiceRequest {
+  id                Int       @id @default(autoincrement())
+  organizerId       Int       @map("organizer_id")
+  eventId           Int       @map("event_id")
+  serviceId         Int       @map("service_id")
+  title             String    @db.VarChar(200)
+  requirementsText  String    @map("requirements_text") @db.Text
+  estimatedBudget   Decimal?  @map("estimated_budget") @db.Decimal(12, 2)
+  executionDate     DateTime  @map("execution_date")
+  quotationDeadline DateTime  @map("quotation_deadline")
+  status            RfqStatus @default(OPEN)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  organizer  Organizer   @relation(fields: [organizerId], references: [userId], onDelete: Restrict)
+  event      Event       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  service    Service     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  quotations Quotation[]
+
+  @@index([status])
+  @@index([eventId])
+  @@index([serviceId])
+  @@index([organizerId])
+  @@index([quotationDeadline])
+  @@map("service_requests")
+}
+
+model Quotation {
+  id               Int             @id @default(autoincrement())
+  requestId        Int             @map("request_id")
+  companyId        Int             @map("company_id")
+  proposedPrice    Decimal         @map("proposed_price") @db.Decimal(12, 2)
+  scopeOfWork      String          @map("scope_of_work") @db.Text
+  deliveryDays     Int             @map("delivery_days")
+  terms            String?         @db.Text
+  deliverablesJson Json?           @map("deliverables_json")
+  status           QuotationStatus @default(PENDING)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  request  ServiceRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  company  ExecutionCompany @relation(fields: [companyId], references: [userId], onDelete: Restrict)
+  contract Contract?
+
+  @@unique([requestId, companyId])
+  @@index([companyId])
+  @@index([status])
+  @@map("quotations")
+}
+
+model Contract {
+  id          Int            @id @default(autoincrement())
+  quotationId Int            @unique @map("quotation_id")
+  termsText   String         @map("terms_text") @db.Text
+  status      ContractStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  quotation     Quotation      @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  serviceOrders ServiceOrder[]
+  disputes      Dispute[]
+
+  @@map("contracts")
+}
+
+model ServiceOrder {
+  id             Int                @id @default(autoincrement())
+  contractId     Int                @map("contract_id")
+  orderNumber    String             @unique @map("order_number") @db.VarChar(20)
+  status         ServiceOrderStatus @default(PENDING)
+  completionDate DateTime?          @map("completion_date")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  review   Review?
+  disputes Dispute[]
+
+  @@index([contractId])
+  @@index([status])
+  @@map("service_orders")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications & Preferences (Domain 4)
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  type      String    @db.VarChar(50)
+  title     String    @db.VarChar(200)
+  message   String    @db.Text
+  actionUrl String?   @map("action_url") @db.VarChar(500)
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id              Int     @id @default(autoincrement())
+  userId          Int     @unique @map("user_id")
+  emailEnabled    Boolean @default(true) @map("email_enabled")
+  smsEnabled      Boolean @default(false) @map("sms_enabled")
+  bookingUpdates  Boolean @default(true) @map("booking_updates")
+  marketingAlerts Boolean @default(false) @map("marketing_alerts")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+// ---------------------------------------------------------------------------
+// Reviews, Favorites & Analytics (Domain 5)
+// ---------------------------------------------------------------------------
+
+model Review {
+  id                 Int       @id @default(autoincrement())
+  authorId           Int       @map("author_id")
+  eventId            Int?      @map("event_id")
+  companyId          Int?      @map("company_id")
+  serviceOrderId     Int?      @unique @map("service_order_id")
+  ratingOverall      Int       @map("rating_overall")
+  qualityScore       Int?      @map("quality_score")
+  communicationScore Int?      @map("communication_score")
+  valueScore         Int?      @map("value_score")
+  comment            String?   @db.Text
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  author       User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  event        Event?            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  company      ExecutionCompany? @relation(fields: [companyId], references: [userId], onDelete: Cascade)
+  serviceOrder ServiceOrder?     @relation(fields: [serviceOrderId], references: [id], onDelete: SetNull)
+
+  @@unique([authorId, eventId])
+  @@index([eventId])
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+model Favorite {
+  customerId Int      @map("customer_id")
+  eventId    Int      @map("event_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, eventId])
+  @@index([customerId, createdAt])
+  @@index([eventId])
+  @@map("favorites")
+}
+
+model EventAnalytics {
+  id             Int      @id @default(autoincrement())
+  eventId        Int      @unique @map("event_id")
+  viewsCount     Int      @default(0) @map("views_count")
+  bookingsCount  Int      @default(0) @map("bookings_count")
+  checkedInCount Int      @default(0) @map("checked_in_count")
+  revenue        Decimal  @default(0) @map("revenue") @db.Decimal(12, 2)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_analytics")
+}
+
+// ============================================================================
+// Domain 6: AI logs (conversations, messages, recommendations)
+// ============================================================================
+
+enum AiConversationStatus {
+  ACTIVE
+  RESOLVED
+  CLOSED
+}
+
+enum AiMessageSender {
+  USER
+  ASSISTANT
+}
+
+enum AiRecommendationSource {
+  HYBRID_V1
+  NLP_SEARCH
+}
+
+model AiConversation {
+  id         Int                  @id @default(autoincrement())
+  customerId Int                  @map("customer_id")
+  sessionId  String               @unique @map("session_id") @db.VarChar(64)
+  status     AiConversationStatus @default(ACTIVE)
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @updatedAt @map("updated_at")
+
+  customer Customer    @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([customerId])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id                 Int             @id @default(autoincrement())
+  conversationId     Int             @map("conversation_id")
+  sender             AiMessageSender
+  messageText        String          @map("message_text") @db.Text
+  extractedSlotsJson Json?           @map("extracted_slots_json")
+  createdAt          DateTime        @default(now()) @map("created_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiRecommendation {
+  id          Int                    @id @default(autoincrement())
+  customerId  Int                    @map("customer_id")
+  eventId     Int                    @map("event_id")
+  score       Decimal                @db.Decimal(5, 4)
+  reasonsJson Json                   @map("reasons_json")
+  source      AiRecommendationSource
+  createdAt   DateTime               @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+  @@map("ai_recommendations")
+}
+
+// ---------------------------------------------------------------------------
+// Disputes & Admin Resolution (AD09 / US-S05)
+// ---------------------------------------------------------------------------
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+model Dispute {
+  id              Int           @id @default(autoincrement())
+  reporterId      Int           @map("reporter_id")
+  bookingId       Int?          @map("booking_id")
+  serviceOrderId  Int?          @map("service_order_id")
+  contractId      Int?          @map("contract_id")
+  reason          String        @db.VarChar(255)
+  description     String        @db.Text
+  status          DisputeStatus @default(OPEN)
+  resolutionNotes String?       @map("resolution_notes") @db.Text
+  resolvedById    Int?          @map("resolved_by_id")
+  resolvedAt      DateTime?     @map("resolved_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  reporter     User          @relation("DisputeReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolver     User?         @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  booking      Booking?      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  serviceOrder ServiceOrder? @relation(fields: [serviceOrderId], references: [id], onDelete: Restrict)
+  contract     Contract?     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@index([reporterId, createdAt])
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@index([serviceOrderId])
+  @@map("disputes")
+}
+
+
+
+
