@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useApp, ScreenId } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
-import { Role } from '../../types';
+import { Role, UserProfile } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { AuthViewSkeleton } from '../../components/ui/skeleton';
 import { MOCK_IMAGES } from '../../mock/data';
+import { authService, getApiErrorMessage } from '../../services/authService';
 import {
   Ticket,
   Calendar,
@@ -24,16 +25,22 @@ interface DemoAccount {
   email: string;
   role: Role;
   name: string;
+  /** Seeded local demo password (matches backend prisma seed). */
+  password: string;
   target: ScreenId;
   destAr: string;
   destEn: string;
 }
 
+const DEMO_PASSWORD = 'DemoPass2026!';
+
+/** Local seed demos — emails must match `backend/prisma/seed.ts`. */
 const DEMO_ACCOUNTS: Record<Role, DemoAccount> = {
   attendee: {
     email: 'ahmed@attendee.eg',
     role: 'attendee',
     name: 'أحمد حسن',
+    password: DEMO_PASSWORD,
     target: 'search',
     destAr: 'صفحة الفعاليات بعد تسجيل الدخول',
     destEn: 'Events discovery page after sign-in',
@@ -42,6 +49,7 @@ const DEMO_ACCOUNTS: Record<Role, DemoAccount> = {
     email: 'mona@techevents.eg',
     role: 'organizer',
     name: 'منى عادل',
+    password: DEMO_PASSWORD,
     target: 'org',
     destAr: 'لوحة تحكم المنظم بعد تسجيل الدخول',
     destEn: 'Organizer dashboard after sign-in',
@@ -50,6 +58,7 @@ const DEMO_ACCOUNTS: Record<Role, DemoAccount> = {
     email: 'karim@soundwave.eg',
     role: 'vendor',
     name: 'كريم عباس',
+    password: DEMO_PASSWORD,
     target: 'vendor',
     destAr: 'سوق الموردين وعروض الأسعار بعد تسجيل الدخول',
     destEn: 'Vendor marketplace & RFQ after sign-in',
@@ -58,11 +67,19 @@ const DEMO_ACCOUNTS: Record<Role, DemoAccount> = {
     email: 'admin@eviq.eg',
     role: 'admin',
     name: 'المشرف العام',
+    password: DEMO_PASSWORD,
     target: 'admin',
     destAr: 'لوحة المشرف العام بعد تسجيل الدخول',
     destEn: 'Super admin console after sign-in',
   },
 };
+
+function screenForRole(role: Role): ScreenId {
+  if (role === 'organizer') return 'org';
+  if (role === 'vendor') return 'vendor';
+  if (role === 'admin') return 'admin';
+  return 'search';
+}
 
 // Only the 3 public roles for user registration
 const PUBLIC_REGISTRATION_ROLES: { role: Role; labelAr: string; labelEn: string; descAr: string; descEn: string; icon: typeof Ticket }[] = [
@@ -105,20 +122,12 @@ export const AuthView: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Identify role from email credentials automatically
-  const detectRoleFromEmail = (inputEmail: string): Role => {
-    const trimmed = inputEmail.trim().toLowerCase();
-    if (trimmed.includes('organizer') || trimmed.includes('techevents') || trimmed.includes('mona')) return 'organizer';
-    if (trimmed.includes('vendor') || trimmed.includes('soundwave') || trimmed.includes('karim')) return 'vendor';
-    if (trimmed.includes('admin')) return 'admin';
-    if (trimmed.includes('attendee') || trimmed.includes('ahmed')) return 'attendee';
-    return mode === 'signup' ? selectedRole : 'attendee';
-  };
-
   const fillDemoData = (targetRole: Role = 'attendee') => {
     const demo = DEMO_ACCOUNTS[targetRole];
+    setMode('signin');
     setEmail(demo.email);
-    setPassword('DemoPass2026!');
+    setPassword(demo.password);
+    setName(demo.name);
     setSelectedRole(targetRole);
     showToast(
       language === 'ar'
@@ -128,44 +137,92 @@ export const AuthView: React.FC = () => {
     );
   };
 
-  const performSignIn = (roleToSign: Role, method: string = 'email') => {
-    setLoading(true);
-    const demo = DEMO_ACCOUNTS[roleToSign];
-
-    setTimeout(() => {
-      setLoading(false);
-      login(roleToSign, email || demo.email, name || demo.name);
-
-      const roleLabels: Record<Role, { ar: string; en: string }> = {
-        attendee: { ar: 'حاضر', en: 'Attendee' },
-        organizer: { ar: 'منظم', en: 'Organizer' },
-        vendor: { ar: 'مورّد', en: 'Vendor' },
-        admin: { ar: 'المشرف العام', en: 'Super Admin' },
-      };
-
-      const msg =
-        language === 'ar'
-          ? `مرحبًا بك! تم تسجيل الدخول بنجاح كـ (${roleLabels[roleToSign].ar}) عبر ${method === 'google' ? 'Google' : method === 'linkedin' ? 'LinkedIn' : 'البريد الإلكتروني'}`
-          : `Welcome! Successfully signed in as (${roleLabels[roleToSign].en}) via ${method === 'google' ? 'Google' : method === 'linkedin' ? 'LinkedIn' : 'Email'}`;
-
-      showToast(msg, 'ok');
-      go(demo.target);
-    }, 400);
+  const finishSignedIn = (user: UserProfile) => {
+    login(user);
+    const roleLabels: Record<Role, { ar: string; en: string }> = {
+      attendee: { ar: 'حاضر', en: 'Attendee' },
+      organizer: { ar: 'منظم', en: 'Organizer' },
+      vendor: { ar: 'مورّد', en: 'Vendor' },
+      admin: { ar: 'المشرف العام', en: 'Super Admin' },
+    };
+    showToast(
+      language === 'ar'
+        ? `مرحبًا بك! تم تسجيل الدخول بنجاح كـ (${roleLabels[user.role].ar})`
+        : `Welcome! Successfully signed in as (${roleLabels[user.role].en})`,
+      'ok'
+    );
+    go(screenForRole(user.role));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
       showToast(language === 'ar' ? 'يرجى إدخال البريد الإلكتروني' : 'Please provide an email address', 'err');
       return;
     }
-    const detectedRole = detectRoleFromEmail(email);
-    performSignIn(detectedRole, 'email');
+    if (!password) {
+      showToast(language === 'ar' ? 'يرجى إدخال كلمة المرور' : 'Please provide a password', 'err');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'signup') {
+        if (!name.trim()) {
+          showToast(language === 'ar' ? 'يرجى إدخال الاسم' : 'Please provide your name', 'err');
+          return;
+        }
+        if (selectedRole === 'admin') {
+          showToast(
+            language === 'ar' ? 'لا يمكن إنشاء حساب مشرف من هنا' : 'Admin accounts cannot self-register',
+            'err'
+          );
+          return;
+        }
+        const displayName =
+          (selectedRole === 'organizer' || selectedRole === 'vendor') && orgName.trim()
+            ? orgName.trim()
+            : name.trim();
+        const registerRole = selectedRole as Exclude<Role, 'admin'>;
+        const result = await authService.register({
+          email: trimmedEmail,
+          password,
+          name: displayName,
+          role: registerRole,
+        });
+        showToast(
+          language === 'ar'
+            ? `${result.message} بعد التفعيل يمكنك تسجيل الدخول.`
+            : `${result.message} You can sign in after email verification.`,
+          'ok'
+        );
+        setMode('signin');
+        return;
+      }
+
+      const session = await authService.login({ email: trimmedEmail, password });
+      finishSignedIn(session.user);
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(
+          error,
+          language === 'ar' ? 'فشل المصادقة. حاول مرة أخرى.' : 'Authentication failed. Please try again.'
+        ),
+        'err'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSocialLogin = (provider: 'google' | 'linkedin') => {
-    const roleForSocial = mode === 'signup' ? selectedRole : 'attendee';
-    performSignIn(roleForSocial, provider);
+  const handleSocialLogin = (_provider: 'google' | 'linkedin') => {
+    showToast(
+      language === 'ar'
+        ? 'تسجيل الدخول الاجتماعي غير مفعّل بعد — استخدم البريد وكلمة المرور.'
+        : 'Social login is not enabled yet — use email and password.',
+      'info'
+    );
   };
 
   const currentDestination =

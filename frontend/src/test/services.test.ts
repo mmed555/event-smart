@@ -17,7 +17,7 @@ describe('Frontend API Services & Adapters', () => {
   it('authService.login returns mock authentication in fallback mode', async () => {
     const res = await authService.login({
       email: 'test@event-smart.eg',
-      role: 'attendee',
+      password: 'DemoPass2026!',
     });
     expect(res).toBeDefined();
     expect(res.user.email).toBe('test@event-smart.eg');
