@@ -273,6 +273,7 @@
           "Auth"
         ],
         "summary": "Verify email address using token",
+        "description": "Accepts either `{ \"token\": \"...\" }` (legacy/internal) or `{ \"code\": \"...\" }` (frontend OTP field). Both refer to the same email verification secret.",
         "security": [],
         "x-auth": "public",
         "responses": {
@@ -379,6 +380,7 @@
           "Auth"
         ],
         "summary": "Authenticate with email and password",
+        "description": "Returns frontend-led auth payload: `token` (JWT access, preferred by web client), `accessToken` (same value, retained for internal/demo clients), `refreshToken`, and `user` with lowercase `role` (`attendee|organizer|vendor|admin`) and string `id`.",
         "security": [],
         "x-auth": "public",
         "x-rate-limit": {
@@ -444,6 +446,7 @@
           "Auth"
         ],
         "summary": "Rotate refresh token and issue new access token",
+        "description": "Rotates the refresh token and returns `token` + `accessToken` (same JWT), `refreshToken`, and presented `user` (frontend-led shape).",
         "security": [],
         "x-auth": "public",
         "responses": {

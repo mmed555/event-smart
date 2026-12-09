@@ -5,6 +5,23 @@ Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/backend/openapi.ba
 
 ---
 
+## 2026-12-09 — Auth presentation aligned to frontend contract (PR-A)
+
+Additive, non-breaking response/request aliases for the React web client (`frontend/src/services/authService.ts`):
+
+- **`POST /api/v1/auth/login`** and **`POST /api/v1/auth/refresh`**:
+  - Response now includes **`token`** (JWT access) in addition to **`accessToken`** (same value, kept for internal/demo scripts).
+  - `user.id` is returned as a **string**.
+  - `user.role` is returned in lowercase: `attendee` | `organizer` | `vendor` | `admin` (Prisma `RoleName` remains SCREAMING_SNAKE in storage/JWT claims).
+  - `user` includes FE-safe defaults (`avatar`, `interests`, notification flags, `joinedDate`) so `UserProfile` consumers do not crash on missing fields.
+  - Refresh also returns presented `user`.
+- **`POST /api/v1/auth/verify-email`**:
+  - Accepts **`code`** and/or **`token`** (same secret). Frontend sends `{ code }`.
+
+Risk / rollback: remove the dual `token` field and aliases; restore previous user payload shape. No Prisma migration.
+
+---
+
 ## 2026-12-06 — Baseline (`api-v1.0`)
 - Tagged commit `83f2185` as `api-v1.0` (127 documented OpenAPI 3.1 operations).
 - Added automated breaking-change gate (`npm run api:breaking`, `scripts/check-breaking.ts`) comparing `docs/backend/openapi.json` against `docs/backend/openapi.baseline.json`.

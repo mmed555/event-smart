@@ -18,9 +18,18 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const verifyEmailSchema = z.object({
+/**
+ * Frontend sends `{ code }`; legacy/internal clients send `{ token }`.
+ * Both map to the same verification secret consumed by AuthService.
+ */
+export const verifyEmailSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const body = raw as Record<string, unknown>;
+  const token = body.token ?? body.code;
+  return { token };
+}, z.object({
   token: z.string().trim().min(1, "Verification token is required"),
-});
+}));
 
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 

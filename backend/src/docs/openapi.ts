@@ -356,6 +356,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Auth",
           summary: "Verify email address using token",
+          description:
+            "Accepts either `{ \"token\": \"...\" }` (legacy/internal) or `{ \"code\": \"...\" }` (frontend OTP field). Both refer to the same email verification secret.",
           auth: "public",
           body: verifyEmailSchema,
           errors: [400, 404, 409],
@@ -377,6 +379,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Auth",
           summary: "Authenticate with email and password",
+          description:
+            "Returns frontend-led auth payload: `token` (JWT access, preferred by web client), `accessToken` (same value, retained for internal/demo clients), `refreshToken`, and `user` with lowercase `role` (`attendee|organizer|vendor|admin`) and string `id`.",
           auth: "public",
           body: loginSchema,
           rateLimit: AUTH_LIMIT,
@@ -387,6 +391,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Auth",
           summary: "Rotate refresh token and issue new access token",
+          description:
+            "Rotates the refresh token and returns `token` + `accessToken` (same JWT), `refreshToken`, and presented `user` (frontend-led shape).",
           auth: "public",
           body: refreshTokenSchema,
           errors: [400, 401],

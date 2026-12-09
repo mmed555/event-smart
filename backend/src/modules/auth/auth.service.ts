@@ -19,6 +19,7 @@ import type {
   ForgotPasswordInput,
   ResetPasswordInput,
 } from "./auth.schemas.js";
+import { presentAuthTokens, presentAuthUser } from "./auth.presenter.js";
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -220,6 +221,15 @@ export class AuthService {
         role: {
           select: { name: true },
         },
+        customer: {
+          select: { city: true, preferencesJson: true },
+        },
+        organizer: {
+          select: { organizationName: true },
+        },
+        executionCompany: {
+          select: { companyName: true },
+        },
       },
     });
 
@@ -259,14 +269,9 @@ export class AuthService {
     });
 
     return {
-      accessToken,
+      ...presentAuthTokens(accessToken),
       refreshToken: rawRefreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role.name,
-      },
+      user: presentAuthUser(user),
     };
   }
 
@@ -283,6 +288,15 @@ export class AuthService {
         user: {
           include: {
             role: { select: { name: true } },
+            customer: {
+              select: { city: true, preferencesJson: true },
+            },
+            organizer: {
+              select: { organizationName: true },
+            },
+            executionCompany: {
+              select: { companyName: true },
+            },
           },
         },
       },
@@ -337,8 +351,9 @@ export class AuthService {
     });
 
     return {
-      accessToken: newAccessToken,
+      ...presentAuthTokens(newAccessToken),
       refreshToken: newRawRefreshToken,
+      user: presentAuthUser(record.user),
     };
   }
 
