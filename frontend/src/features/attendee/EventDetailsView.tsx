@@ -39,6 +39,8 @@ export const EventDetailsView: React.FC = () => {
     go,
     showToast,
     isLoading,
+    isAuthenticated,
+    currentUser,
   } = useApp();
   const { t, language, dir } = useI18n();
 
@@ -63,8 +65,8 @@ export const EventDetailsView: React.FC = () => {
 
   // Booking Checkout Modal state
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [buyerName, setBuyerName] = useState('Ahmed Hassan');
-  const [buyerEmail, setBuyerEmail] = useState('ahmed.hassan@example.com');
+  const [buyerName, setBuyerName] = useState(currentUser?.name || '');
+  const [buyerEmail, setBuyerEmail] = useState(currentUser?.email || '');
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'fawry'>('card');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -129,9 +131,18 @@ export const EventDetailsView: React.FC = () => {
   const handleConfirmPayment = async () => {
     if (totalTicketsCount === 0) return;
 
+    if (!isAuthenticated) {
+      showToast(
+        language === 'ar'
+          ? 'يلزم تسجيل الدخول قبل إتمام الحجز والدفع.'
+          : 'Please sign in before completing booking and payment.',
+        'err'
+      );
+      go('auth');
+      return;
+    }
+
     setIsProcessing(true);
-    // Simulate gateway roundtrip
-    await new Promise((resolve) => setTimeout(resolve, 850));
 
     // Prepare tier items
     const tierItems = selectedItemsSummary.map((item) => ({
@@ -590,7 +601,21 @@ export const EventDetailsView: React.FC = () => {
                 size="lg"
                 disabled={totalTicketsCount === 0}
                 className="w-full"
-                onClick={() => setIsCheckoutOpen(true)}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    showToast(
+                      language === 'ar'
+                        ? 'يلزم تسجيل الدخول قبل متابعة الحجز.'
+                        : 'Please sign in before continuing to checkout.',
+                      'err'
+                    );
+                    go('auth');
+                    return;
+                  }
+                  if (currentUser?.name) setBuyerName(currentUser.name);
+                  if (currentUser?.email) setBuyerEmail(currentUser.email);
+                  setIsCheckoutOpen(true);
+                }}
               >
                 {totalTicketsCount === 0
                   ? language === 'ar'

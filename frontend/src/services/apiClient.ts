@@ -31,19 +31,31 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
+export const SESSION_EXPIRED_EVENT = 'eviq:session-expired';
+
+export function getAccessToken(): string | null {
+  try {
+    if (localStorage.getItem('eviq-auth') === 'logged_out') return null;
+    const token = localStorage.getItem('eviq-jwt-token');
+    return token && token.trim() ? token.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSessionStorage(): void {
+  localStorage.removeItem('eviq-jwt-token');
+  localStorage.removeItem('eviq-refresh-token');
+  localStorage.removeItem('eviq-user-profile');
+  localStorage.setItem('eviq-auth', 'logged_out');
+}
+
 // Request Interceptor: Attach JWT whenever a token is stored (unless explicitly logged out)
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    try {
-      if (localStorage.getItem('eviq-auth') === 'logged_out') {
-        return config;
-      }
-      const token = localStorage.getItem('eviq-jwt-token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      // Ignore localStorage errors (e.g. during SSR or test environments)
+    const token = getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -63,11 +75,11 @@ apiClient.interceptors.response.use(
       console.warn(`[API Error ${error.response.status}]:`, error.response.data.error.message);
     }
 
-    // Auto logout on 401 Unauthorized if real JWT expires
+    // Auto logout on 401 Unauthorized (missing/expired/invalid JWT)
     if (error.response?.status === 401) {
       try {
-        localStorage.removeItem('eviq-jwt-token');
-        localStorage.setItem('eviq-auth', 'logged_out');
+        clearSessionStorage();
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
       } catch {
         // Ignore
       }

@@ -35,17 +35,18 @@ export const CheckinGateView: React.FC = () => {
   const invalidCount = gateScans.filter((s) => s.status === 'INVALID').length;
   const remainingCount = Math.max(0, totalTickets - admittedCount);
 
-  const handleManualScan = (codeToScan?: string) => {
+  const handleManualScan = async (codeToScan?: string) => {
     const code = codeToScan || inputCode;
     if (!code.trim()) return;
 
     setIsScanningSim(true);
-    setTimeout(() => {
-      const res = verifyGateTicket(code);
+    try {
+      const res = await verifyGateTicket(code);
       setLastResult(res);
-      setIsScanningSim(false);
       if (!codeToScan) setInputCode('');
-    }, 400);
+    } finally {
+      setIsScanningSim(false);
+    }
   };
 
   return (
