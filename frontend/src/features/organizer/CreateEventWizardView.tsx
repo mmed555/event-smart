@@ -12,32 +12,67 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 
+const SEEDED_VENUES: Array<{ name: string; city: string; address: string }> = [
+  {
+    name: 'Cairo International Convention Centre',
+    city: 'Cairo',
+    address: 'El-Nasr Rd, Al Estad, Nasr City',
+  },
+  {
+    name: 'The GrEEK Campus Downtown',
+    city: 'Cairo',
+    address: '28 Falaki St, Bab El Louk',
+  },
+  {
+    name: 'Giza Pyramids Plateau Arena',
+    city: 'Giza',
+    address: 'Al Haram, Nazlet El-Semman',
+  },
+  {
+    name: 'Bibliotheca Alexandrina Conference Center',
+    city: 'Alexandria',
+    address: 'Chatby',
+  },
+];
+
+const SEEDED_CATEGORIES = [
+  'Conference',
+  'Workshop',
+  'Concert',
+  'Sports',
+  'Exhibition',
+  'Networking',
+  'Festival',
+  'Webinar',
+] as const;
+
 export const CreateEventWizardView: React.FC = () => {
   const { submitEventForApproval, setActiveOrganizerTab } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
 
   const [step, setStep] = useState<number>(1);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Step 1: Basic Info
-  const [title, setTitle] = useState<string>('قمة القاهرة للذكاء الاصطناعي والحوسبة السحابية 2026');
-  const [category, setCategory] = useState<string>('Technology');
+  // Step 1: Basic Info — categories match backend seed (createParser name lookup)
+  const [title, setTitle] = useState<string>('Cairo AI & Cloud Computing Summit 2026');
+  const [category, setCategory] = useState<string>('Conference');
   const [description, setDescription] = useState<string>(
-    'أكبر قمة تقنية متخصصة تجمع قادة الذكاء الاصطناعي والمهندسين والشركات الناشئة في الشرق الأوسط لمناقشة أحدث النماذج اللغوية والتطبيقات العملية.'
+    'A specialized tech summit bringing AI leaders, engineers, and startups together to discuss language models and practical applications across the Middle East.'
   );
   const [coverImage, setCoverImage] = useState<string>(
     'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80'
   );
 
-  // Step 2: Format & Location
+  // Step 2: Format & Location — venues match backend seed exact names
   const [format, setFormat] = useState<'In-Person' | 'Online' | 'Hybrid'>('In-Person');
-  const [venue, setVenue] = useState<string>('مركز القاهرة الدولي للمؤتمرات (CICC)');
-  const [address, setAddress] = useState<string>('طريق النصر، مدينة نصر، محافظة القاهرة');
-  const [city, setCity] = useState<string>('Cairo');
+  const [venue, setVenue] = useState<string>(SEEDED_VENUES[0].name);
+  const [address, setAddress] = useState<string>(SEEDED_VENUES[0].address);
+  const [city, setCity] = useState<string>(SEEDED_VENUES[0].city);
 
-  // Step 3: Dates & Times
+  // Step 3: Dates & Times — HH:MM start for createParser
   const [date, setDate] = useState<string>('2026-08-15');
-  const [time, setTime] = useState<string>('09:00 AM – 06:00 PM');
+  const [time, setTime] = useState<string>('09:00');
   const [capacity, setCapacity] = useState<number>(800);
 
   // Step 4: Ticket Tiers
@@ -101,24 +136,41 @@ export const CreateEventWizardView: React.FC = () => {
     setAgenda((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = () => {
-    submitEventForApproval({
-      title,
-      cat: category,
-      description,
-      img: coverImage,
-      venue,
-      address,
-      city,
-      date,
-      time,
-      capacity,
-      price: tiers[0]?.price || 250,
-      tiers,
-      agenda,
-    });
+  const handleVenueChange = (venueName: string) => {
+    setVenue(venueName);
+    const match = SEEDED_VENUES.find((v) => v.name === venueName);
+    if (match) {
+      setCity(match.city);
+      setAddress(match.address);
+    }
+  };
 
-    setActiveOrganizerTab('events');
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const newId = await submitEventForApproval({
+        title,
+        cat: category,
+        description,
+        img: coverImage,
+        venue,
+        address,
+        city,
+        date,
+        time,
+        capacity,
+        format,
+        price: tiers[0]?.price || 250,
+        tiers,
+        agenda,
+      });
+      if (newId != null) {
+        setActiveOrganizerTab('events');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -198,11 +250,11 @@ export const CreateEventWizardView: React.FC = () => {
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
-                <option value="Technology">Technology (تكنولوجيا)</option>
-                <option value="Business">Business (أعمال واقتصاد)</option>
-                <option value="Design">Design (تصميم وفنون)</option>
-                <option value="Music">Music (موسيقى وحفلات)</option>
-                <option value="Education">Education (تعليم وتدريب)</option>
+                {SEEDED_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -274,49 +326,52 @@ export const CreateEventWizardView: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                {isAr ? 'اسم القاعة أو المكان' : 'Venue Name'}
-              </label>
-              <input
-                type="text"
-                required
-                value={venue}
-                onChange={(e) => setVenue(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
-              />
-            </div>
+            {format !== 'Online' && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    {isAr ? 'اسم القاعة أو المكان' : 'Venue Name'}
+                  </label>
+                  <select
+                    value={venue}
+                    onChange={(e) => handleVenueChange(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
+                  >
+                    {SEEDED_VENUES.map((v) => (
+                      <option key={v.name} value={v.name}>
+                        {v.name} ({v.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {isAr ? 'المدينة' : 'City'}
-                </label>
-                <select
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
-                >
-                  <option value="Cairo">Cairo (القاهرة)</option>
-                  <option value="Giza">Giza (الجيزة)</option>
-                  <option value="Alexandria">Alexandria (الإسكندرية)</option>
-                  <option value="Sharm El-Sheikh">Sharm El-Sheikh (شرم الشيخ)</option>
-                </select>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {isAr ? 'المدينة' : 'City'}
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={city}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {isAr ? 'العنوان التفصيلي' : 'Street Address'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-hidden"
-                />
-              </div>
-            </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {isAr ? 'العنوان التفصيلي' : 'Street Address'}
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={address}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -343,14 +398,13 @@ export const CreateEventWizardView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {isAr ? 'التوقيت اليومي' : 'Daily Time Window'}
+                  {isAr ? 'وقت البداية' : 'Start Time'}
                 </label>
                 <input
-                  type="text"
+                  type="time"
                   required
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  placeholder="e.g. 09:00 AM – 06:00 PM"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
                 />
               </div>
@@ -570,11 +624,22 @@ export const CreateEventWizardView: React.FC = () => {
           ) : (
             <button
               type="button"
-              onClick={handleSubmit}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-soft hover:bg-emerald-700 transition"
+              disabled={submitting}
+              onClick={() => {
+                void handleSubmit();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-soft hover:bg-emerald-700 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Send className="size-4" />
-              <span>{isAr ? 'إرسال الفعالية للمراجعة والاعتماد' : 'Submit Event for Moderation'}</span>
+              <span>
+                {submitting
+                  ? isAr
+                    ? 'جاري الإرسال...'
+                    : 'Submitting...'
+                  : isAr
+                    ? 'إرسال الفعالية للمراجعة والاعتماد'
+                    : 'Submit Event for Moderation'}
+              </span>
             </button>
           )}
         </div>

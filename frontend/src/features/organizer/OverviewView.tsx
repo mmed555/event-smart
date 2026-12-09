@@ -19,7 +19,7 @@ import clsx from 'clsx';
 
 export const OverviewView: React.FC = () => {
   const {
-    events,
+    organizerEvents,
     organizerProfile,
     organizerRfqs,
     organizerOrders,
@@ -32,7 +32,7 @@ export const OverviewView: React.FC = () => {
   const { language } = useI18n();
   const isAr = language === 'ar';
 
-  const myEvents = events.filter((e) => e.organizer === organizerProfile.organization || e.id === 1 || e.id === 2);
+  const myEvents = organizerEvents;
   const totalTicketsSold = myEvents.reduce((acc, ev) => acc + (ev.sold || 0), 0);
   const totalCapacity = myEvents.reduce((acc, ev) => acc + (ev.capacity || 500), 0);
   const totalRevenue = myEvents.reduce((acc, ev) => acc + (ev.sold || 0) * ev.price, 0);
@@ -269,9 +269,11 @@ export const OverviewView: React.FC = () => {
                       >
                         {isAr ? 'إدارة الفعالية' : 'Command Center'}
                       </button>
-                      {ev.status === 'Draft' && (
+                      {ev.status === 'Approved' && (
                         <button
-                          onClick={() => publishOrganizerEvent(ev.id)}
+                          onClick={() => {
+                            void publishOrganizerEvent(ev.id);
+                          }}
                           className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition"
                         >
                           {isAr ? 'نشر' : 'Publish'}
