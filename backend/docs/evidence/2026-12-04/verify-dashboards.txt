@@ -1,0 +1,715 @@
+
+> smartevent-backend@1.0.0 verify:dashboards
+> tsx scripts/run-test.ts scripts/verify-dashboards.ts
+
+==================================================
+SmartEvent - Analytics & Dashboards Verification Suite
+==================================================
+Testing against: http://localhost:37793/api/v1
+
+[0mPOST /api/v1/auth/login [32m200[0m 215.494 ms - 404[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Organizer One,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: c861fb9f3d2d5a3ac82a3d1437c27d1058d387d2050bebc051860d975715613b
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=c861fb9f3d2d5a3ac82a3d1437c27d1058d387d2050bebc051860d975715613b
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 81.482 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 64.491 ms - 429[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org2_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Organizer Two,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: 66800527d69a2c0acc13f1766c96f505c7eee6c79e9b155eca1387cd84fbc9b3
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=66800527d69a2c0acc13f1766c96f505c7eee6c79e9b155eca1387cd84fbc9b3
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 67.709 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 62.469 ms - 429[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att1_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Alice Attendee,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: 21a73f05aab3ef536e8d569d7d12a8d56e24a5e9b62bc2ebbbc27d0eb20498d2
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=21a73f05aab3ef536e8d569d7d12a8d56e24a5e9b62bc2ebbbc27d0eb20498d2
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 64.550 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 64.835 ms - 428[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att2_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Bob Attendee,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: 0d42deb8e0a3ec5c4c7c473b95036a03992e8579e647bb137cdcd550193e5197
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=0d42deb8e0a3ec5c4c7c473b95036a03992e8579e647bb137cdcd550193e5197
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 66.219 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 58.879 ms - 426[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att3_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Charlie Attendee,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: 284babb62798aea973e3c2a2977e1f24288e8d2a98d390b36285a7c3b12bdf68
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=284babb62798aea973e3c2a2977e1f24288e8d2a98d390b36285a7c3b12bdf68
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 60.527 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 56.308 ms - 430[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven_ver_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Verified Vendor,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: 5eeaf806e6a7615d77ff18e14946ac72dbaf093af74dd7801ebd007cd5b0431f
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=5eeaf806e6a7615d77ff18e14946ac72dbaf093af74dd7801ebd007cd5b0431f
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 61.687 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 56.164 ms - 427[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven_unver_1796389327440_1796389327440@test.com
+│ Subject: SmartEvent - Verify your email address
+├─────────────────────────────────────────────────────────────────────────────
+│ Hello Pending Vendor,
+│ 
+│ Thank you for registering with SmartEvent.
+│ Please verify your email address using the token below:
+│ 
+│ Token: b8f4e0e69ee4edb445e543e2556bd90f4c977faff7ef590b3523c63578ed56a9
+│ Link:  http://localhost:4000/api/v1/auth/verify-email?token=b8f4e0e69ee4edb445e543e2556bd90f4c977faff7ef590b3523c63578ed56a9
+│ 
+│ This verification link will expire in 24 hours.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/auth/register [32m201[0m 55.672 ms - 123[0m
+[0mPOST /api/v1/auth/login [32m200[0m 51.367 ms - 428[0m
+
+--- 1. Role Access Control & Authorization Matrix ---
+[0mPOST /api/v1/events [32m201[0m 17.584 ms - 611[0m
+[0mPOST /api/v1/events/58/ticket-types [32m201[0m 19.213 ms - 229[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "RBAC Event 1796389327440" (ID: 58) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "RBAC Event 1796389327440" (ID: 58) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "RBAC Event 1796389327440" (ID: 58) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/58/submit [32m200[0m 23.252 ms - 723[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "RBAC Event 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/58/review [32m200[0m 16.964 ms - 715[0m
+[0mPOST /api/v1/events/58/publish [32m200[0m 6.597 ms - 738[0m
+[0mGET /api/v1/organizer/dashboard [33m401[0m 0.968 ms - 214[0m
+  ✅ PASS: Anonymous GET /organizer/dashboard returns 401
+[0mGET /api/v1/organizer/dashboard [33m403[0m 3.978 ms - 223[0m
+  ✅ PASS: Attendee GET /organizer/dashboard returns 403
+[0mGET /api/v1/organizer/dashboard [33m403[0m 2.889 ms - 223[0m
+  ✅ PASS: Vendor GET /organizer/dashboard returns 403
+[0mGET /api/v1/organizer/dashboard [32m200[0m 10.036 ms - 475[0m
+  ✅ PASS: Organizer GET /organizer/dashboard returns 200
+[0mGET /api/v1/organizer/events/58/analytics [33m401[0m 0.349 ms - 214[0m
+  ✅ PASS: Anonymous GET /organizer/events/:id/analytics returns 401
+[0mGET /api/v1/organizer/events/58/analytics [33m403[0m 1.490 ms - 223[0m
+  ✅ PASS: Attendee GET /organizer/events/:id/analytics returns 403
+[0mGET /api/v1/organizer/events/58/analytics [33m404[0m 3.512 ms - 194[0m
+  ✅ PASS: Non-owner organizer GET /organizer/events/:id/analytics returns 404
+[0mGET /api/v1/organizer/events/58/analytics [32m200[0m 7.056 ms - 1750[0m
+  ✅ PASS: Owner organizer GET /organizer/events/:id/analytics returns 200
+[0mGET /api/v1/vendor/dashboard [33m401[0m 0.236 ms - 214[0m
+  ✅ PASS: Anonymous GET /vendor/dashboard returns 401
+[0mGET /api/v1/vendor/dashboard [33m403[0m 1.386 ms - 214[0m
+  ✅ PASS: Attendee GET /vendor/dashboard returns 403
+[0mGET /api/v1/vendor/dashboard [32m200[0m 2.173 ms - 239[0m
+  ✅ PASS: Unverified vendor GET /vendor/dashboard returns 200
+  ✅ PASS: Unverified vendor dashboard shows kycStatus PENDING
+  ✅ PASS: Unverified vendor dashboard shows 0 matching RFQs
+[0mGET /api/v1/vendor/dashboard [32m200[0m 7.286 ms - 240[0m
+  ✅ PASS: Verified vendor GET /vendor/dashboard returns 200
+[0mGET /api/v1/admin/analytics [33m401[0m 0.271 ms - 214[0m
+  ✅ PASS: Anonymous GET /admin/analytics returns 401
+[0mGET /api/v1/admin/analytics [33m403[0m 1.374 ms - 222[0m
+  ✅ PASS: Attendee GET /admin/analytics returns 403
+[0mGET /api/v1/admin/analytics [33m403[0m 1.166 ms - 222[0m
+  ✅ PASS: Organizer GET /admin/analytics returns 403
+[0mGET /api/v1/admin/analytics [33m403[0m 1.032 ms - 222[0m
+  ✅ PASS: Vendor GET /admin/analytics returns 403
+[0mGET /api/v1/admin/analytics [32m200[0m 7.584 ms - 2808[0m
+  ✅ PASS: Admin GET /admin/analytics returns 200
+
+--- 2. View Counting Concurrency & Ownership Rules ---
+[0mPOST /api/v1/events [32m201[0m 5.946 ms - 618[0m
+[0mGET /api/v1/events/59 [33m404[0m 2.909 ms - 194[0m
+  ✅ PASS: Public GET on DRAFT event returns 404
+  ✅ PASS: Views count not incremented on DRAFT event
+[0mPOST /api/v1/events [32m201[0m 6.096 ms - 619[0m
+[0mPOST /api/v1/events/60/ticket-types [32m201[0m 8.554 ms - 229[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Public Views Event 1796389327440" (ID: 60) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Public Views Event 1796389327440" (ID: 60) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Public Views Event 1796389327440" (ID: 60) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/60/submit [32m200[0m 10.574 ms - 731[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "Public Views Event 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/60/review [32m200[0m 8.435 ms - 723[0m
+[0mPOST /api/v1/events/60/publish [32m200[0m 5.829 ms - 746[0m
+[0mGET /api/v1/events/60 [32m200[0m 4.156 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 3.949 ms - 784[0m
+   Firing 20 simultaneous public GET /events/:id requests...
+[0mGET /api/v1/events/60 [32m200[0m 9.145 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 14.469 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 17.158 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 19.328 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 14.920 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 18.963 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 45.194 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 46.089 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 43.045 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 52.908 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 48.100 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 24.310 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 25.163 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 29.175 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 34.663 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 33.504 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 32.613 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 29.447 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 25.242 ms - 784[0m
+[0mGET /api/v1/events/60 [32m200[0m 22.132 ms - 784[0m
+  ✅ PASS: All 20 simultaneous public GET /events/:id returned 200
+  ✅ PASS: 20 simultaneous public GETs incremented views to exactly 20 (got 20)
+
+--- 3. Deterministic Data Setup for Dashboards ---
+[0mPOST /api/v1/events [32m201[0m 15.609 ms - 614[0m
+[0mPOST /api/v1/events/61/ticket-types [32m201[0m 14.699 ms - 222[0m
+[0mPOST /api/v1/events/61/ticket-types [32m201[0m 9.938 ms - 222[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Active Summit 1796389327440" (ID: 61) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Active Summit 1796389327440" (ID: 61) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Active Summit 1796389327440" (ID: 61) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/61/submit [32m200[0m 13.379 ms - 814[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "Org1 Active Summit 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/61/review [32m200[0m 10.783 ms - 806[0m
+[0mPOST /api/v1/events/61/publish [32m200[0m 5.869 ms - 829[0m
+[0mPOST /api/v1/events [32m201[0m 5.510 ms - 616[0m
+[0mPOST /api/v1/events/62/ticket-types [32m201[0m 5.274 ms - 225[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Published Expo 1796389327440" (ID: 62) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Published Expo 1796389327440" (ID: 62) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org1 Published Expo 1796389327440" (ID: 62) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/62/submit [32m200[0m 10.967 ms - 724[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "Org1 Published Expo 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/62/review [32m200[0m 9.370 ms - 716[0m
+[0mPOST /api/v1/events/62/publish [32m200[0m 5.558 ms - 739[0m
+[0mPOST /api/v1/events [32m201[0m 5.715 ms - 620[0m
+[0mPOST /api/v1/events/63/ticket-types [32m201[0m 5.088 ms - 229[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org2 Exclusive Meet 1796389327440" (ID: 63) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org2 Exclusive Meet 1796389327440" (ID: 63) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Org2 Exclusive Meet 1796389327440" (ID: 63) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/63/submit [32m200[0m 10.723 ms - 732[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org2_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "Org2 Exclusive Meet 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/63/review [32m200[0m 8.342 ms - 724[0m
+[0mPOST /api/v1/events/63/publish [32m200[0m 6.124 ms - 747[0m
+[0mPOST /api/v1/bookings [32m201[0m 20.110 ms - 473[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att1_1796389327440_1796389327440@test.com
+│ Subject: Booking Confirmed
+├─────────────────────────────────────────────────────────────────────────────
+│ Your booking #40 for "Org1 Active Summit 1796389327440" has been confirmed!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/bookings/40/pay [32m200[0m 25.313 ms - 805[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att1_1796389327440_1796389327440@test.com
+│ Subject: Check-in Successful
+├─────────────────────────────────────────────────────────────────────────────
+│ Ticket SE-3EEF8A2F for "Org1 Active Summit 1796389327440" was checked in successfully. Enjoy the event!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/checkins/verify [32m200[0m 19.257 ms - 191[0m
+  ✅ PASS: Booking 1 ticket checked in successfully
+[0mPOST /api/v1/bookings [32m201[0m 7.431 ms - 473[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att2_1796389327440_1796389327440@test.com
+│ Subject: Booking Confirmed
+├─────────────────────────────────────────────────────────────────────────────
+│ Your booking #41 for "Org1 Active Summit 1796389327440" has been confirmed!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/bookings/41/pay [32m200[0m 16.935 ms - 805[0m
+[0mPOST /api/v1/bookings [32m201[0m 8.824 ms - 472[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att3_1796389327440_1796389327440@test.com
+│ Subject: Booking Confirmed
+├─────────────────────────────────────────────────────────────────────────────
+│ Your booking #42 for "Org1 Active Summit 1796389327440" has been confirmed!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/bookings/42/pay [32m200[0m 16.445 ms - 803[0m
+[0mPOST /api/v1/bookings [32m201[0m 7.954 ms - 473[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att2_1796389327440_1796389327440@test.com
+│ Subject: Booking Confirmed
+├─────────────────────────────────────────────────────────────────────────────
+│ Your booking #43 for "Org1 Active Summit 1796389327440" has been confirmed!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/bookings/43/pay [32m200[0m 15.882 ms - 805[0m
+[0mPOST /api/v1/bookings/43/cancel [32m200[0m 15.269 ms - 97[0m
+  ✅ PASS: Booking 4 cancelled and refunded
+[0mPOST /api/v1/bookings [32m201[0m 7.774 ms - 473[0m
+[0mPOST /api/v1/bookings/44/cancel [32m200[0m 7.356 ms - 76[0m
+  ✅ PASS: Booking 5 unpaid cancelled
+[0mPOST /api/v1/bookings [32m201[0m 7.539 ms - 473[0m
+  ✅ PASS: Booking 6 remains PENDING
+
+--- 4. Verify refreshEventAnalytics Cycle ---
+  ✅ PASS: event_analytics bookingsCount is 3 (got 3)
+  ✅ PASS: event_analytics checkedInCount is 1 (got 1)
+  ✅ PASS: event_analytics revenue is 100.00 (got 100)
+[0mPOST /api/v1/events [32m201[0m 6.175 ms - 624[0m
+[0mPOST /api/v1/events/64/ticket-types [32m201[0m 4.774 ms - 229[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      admin@smartevent.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Cascade Analytics Event 1796389327440" (ID: 64) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389294097@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Cascade Analytics Event 1796389327440" (ID: 64) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      second_admin_1796389296692_vxs7y@test.com
+│ Subject: New Event Pending Approval
+├─────────────────────────────────────────────────────────────────────────────
+│ A new event "Cascade Analytics Event 1796389327440" (ID: 64) has been submitted for review.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/64/submit [32m200[0m 10.774 ms - 736[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: Event Approved
+├─────────────────────────────────────────────────────────────────────────────
+│ Your event "Cascade Analytics Event 1796389327440" has been approved and is ready to publish!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/admin/events/64/review [32m200[0m 8.242 ms - 728[0m
+[0mPOST /api/v1/events/64/publish [32m200[0m 10.794 ms - 751[0m
+[0mPOST /api/v1/bookings [32m201[0m 8.463 ms - 483[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att1_1796389327440_1796389327440@test.com
+│ Subject: Booking Confirmed
+├─────────────────────────────────────────────────────────────────────────────
+│ Your booking #46 for "Cascade Analytics Event 1796389327440" has been confirmed!
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/bookings/46/pay [32m200[0m 14.748 ms - 815[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      att1_1796389327440_1796389327440@test.com
+│ Subject: Event Cancelled
+├─────────────────────────────────────────────────────────────────────────────
+│ The event "Cascade Analytics Event 1796389327440" has been cancelled. Reason: Testing cascade analytics recomputation
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/events/64/cancel [32m200[0m 21.449 ms - 1293[0m
+  ✅ PASS: Event cancellation cascade recomputes event_analytics cache (0 active bookings, 0 revenue)
+
+--- 5. Organizer Dashboard & Isolation ---
+[0mGET /api/v1/organizer/dashboard [32m200[0m 4.397 ms - 1408[0m
+  ✅ PASS: GET /organizer/dashboard returns 200
+  ✅ PASS: Organizer dashboard has ACTIVE events
+  ✅ PASS: Organizer dashboard has PUBLISHED events
+  ✅ PASS: Organizer dashboard ticketsSold includes ev1 tickets (got 3)
+  ✅ PASS: Organizer dashboard revenue includes ev1 revenue (got 100)
+  ✅ PASS: Organizer dashboard checkedInTotal includes ev1 checkins (got 1)
+  ✅ PASS: Organizer dashboard attendanceRate is positive (got 0.33)
+  ✅ PASS: Live attendance contains active event ev1
+  ✅ PASS: Live attendance checkedIn count is 1
+  ✅ PASS: Live attendance capacity is 100
+  ✅ PASS: topEvents is an array
+  ✅ PASS: topEvents array is sorted by revenue descending
+  ✅ PASS: topEvents array is sorted by revenue descending
+  ✅ PASS: topEvents array is sorted by revenue descending
+  ✅ PASS: topEvents array is sorted by revenue descending
+[0mGET /api/v1/organizer/dashboard [32m200[0m 4.324 ms - 493[0m
+  ✅ PASS: Data Isolation: Org1 active event does NOT appear in Org2 liveAttendance
+  ✅ PASS: Data Isolation: Org1 events do NOT appear in Org2 topEvents
+  ✅ PASS: Data Isolation: Org2 has 0 revenue
+
+--- 6. Organizer Event Analytics ---
+[0mGET /api/v1/organizer/events/61/analytics [32m200[0m 4.011 ms - 1803[0m
+  ✅ PASS: GET /organizer/events/:id/analytics returns 200
+  ✅ PASS: Event analytics bookings count is 3 (got 3)
+  ✅ PASS: Event analytics revenue is 100.00 (got 100)
+  ✅ PASS: Event analytics checkedIn count is 1 (got 1)
+  ✅ PASS: Event analytics attendance rate is 0.33 (got 0.33)
+  ✅ PASS: ticketsSoldByType is an array
+  ✅ PASS: VIP Pass sold count is 2 (got 2)
+  ✅ PASS: VIP Pass capacity is 50 (got 50)
+  ✅ PASS: Free Pass sold count is 1 (got 1)
+  ✅ PASS: Free Pass capacity is 50 (got 50)
+  ✅ PASS: salesByDay is an array
+  ✅ PASS: salesByDay contains exactly 30 calendar days (got 30)
+  ✅ PASS: Today's date is present in salesByDay
+  ✅ PASS: Today's revenue in salesByDay is 100.00 (got 100)
+  ✅ PASS: Today's tickets sold in salesByDay is 3 (got 3)
+
+--- 7. Vendor Dashboard Metrics & Win Rate ---
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven1_1796389323066_1796389323066@test.com
+│ Subject: New RFQ Matching Your Services
+├─────────────────────────────────────────────────────────────────────────────
+│ A new request for quote "Vendor Analytics RFQ 1 1796389327440" is open for bids in your service area.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven_ver_1796389327440_1796389327440@test.com
+│ Subject: New RFQ Matching Your Services
+├─────────────────────────────────────────────────────────────────────────────
+│ A new request for quote "Vendor Analytics RFQ 1 1796389327440" is open for bids in your service area.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/rfq [32m201[0m 11.638 ms - 516[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: New Quotation Received
+├─────────────────────────────────────────────────────────────────────────────
+│ Vendor "Apex Pro AV 1796389327440" submitted a quotation for your RFQ "Vendor Analytics RFQ 1 1796389327440".
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/quotations [32m201[0m 11.234 ms - 394[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven_ver_1796389327440_1796389327440@test.com
+│ Subject: Quotation Accepted & Order Created
+├─────────────────────────────────────────────────────────────────────────────
+│ Congratulations! Your quotation for "Vendor Analytics RFQ 1 1796389327440" was selected. Service order SO-481B621C is pending.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPATCH /api/v1/rfq/20/select-vendor [32m200[0m 13.119 ms - 801[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven1_1796389323066_1796389323066@test.com
+│ Subject: New RFQ Matching Your Services
+├─────────────────────────────────────────────────────────────────────────────
+│ A new request for quote "Vendor Analytics RFQ 2 1796389327440" is open for bids in your service area.
+└─────────────────────────────────────────────────────────────────────────────
+
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      ven_ver_1796389327440_1796389327440@test.com
+│ Subject: New RFQ Matching Your Services
+├─────────────────────────────────────────────────────────────────────────────
+│ A new request for quote "Vendor Analytics RFQ 2 1796389327440" is open for bids in your service area.
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/rfq [32m201[0m 8.492 ms - 516[0m
+
+┌─────────────────────────────────────────────────────────────────────────────
+│ 📧 [ConsoleMailer] Outgoing Email
+│ To:      org1_1796389327440_1796389327440@test.com
+│ Subject: New Quotation Received
+├─────────────────────────────────────────────────────────────────────────────
+│ Vendor "Apex Pro AV 1796389327440" submitted a quotation for your RFQ "Vendor Analytics RFQ 2 1796389327440".
+└─────────────────────────────────────────────────────────────────────────────
+
+[0mPOST /api/v1/quotations [32m201[0m 10.661 ms - 372[0m
+[0mGET /api/v1/vendor/dashboard [32m200[0m 5.014 ms - 283[0m
+  ✅ PASS: GET /vendor/dashboard returns 200 for verified vendor
+  ✅ PASS: Vendor kycStatus is VERIFIED
+  ✅ PASS: Vendor winRate is 0.50 (got 0.5)
+  ✅ PASS: Vendor completedRevenue is 1500.00 (got 1500)
+  ✅ PASS: Vendor service orders contains COMPLETED status
+  ✅ PASS: Vendor quotations contains ACCEPTED status
+  ✅ PASS: Vendor quotations contains REJECTED status
+
+--- 8. Admin Analytics & Platform-wide Health ---
+[0mGET /api/v1/admin/analytics [32m200[0m 4.239 ms - 2810[0m
+  ✅ PASS: GET /admin/analytics returns 200
+  ✅ PASS: Admin analytics usersByRole total matches direct DB count (62 == 62)
+  ✅ PASS: Admin analytics eventsByStatus total matches direct DB count (36 == 36)
+  ✅ PASS: Admin verifiedCompanies matches DB (8 == 8)
+  ✅ PASS: Admin pendingKyc matches DB (5 == 5)
+  ✅ PASS: Admin ticketsSold matches DB active tickets (74 == 74)
+  ✅ PASS: Admin grossRevenue matches DB successful payments (3035 == 3035)
+  ✅ PASS: newUsersByDay is an array
+  ✅ PASS: newUsersByDay length is exactly 30
+  ✅ PASS: bookingsByDay is an array
+  ✅ PASS: bookingsByDay length is exactly 30
+  ✅ PASS: Health uptimeSeconds is numeric and >= 0
+  ✅ PASS: Health memoryMb is numeric and > 0
+  ✅ PASS: Health dbPingMs is numeric and >= 0
+  ✅ PASS: Health requests.total is numeric and > 0
+  ✅ PASS: Health 2xx requests count is > 0
+
+--- 9. Organizer Event Bookings List & CSV Export ---
+[0mGET /api/v1/organizer/events/61/bookings?page=1&limit=2 [32m200[0m 6.365 ms - 458[0m
+  ✅ PASS: GET /organizer/events/:id/bookings returns 200 for owner
+  ✅ PASS: Pagination meta matches DB total (got total=6, expected 6)
+  ✅ PASS: Organizer bookings list never exposes customer email or phone
+[0mGET /api/v1/organizer/events/61/bookings [33m404[0m 1.814 ms - 194[0m
+  ✅ PASS: Other organizer GET /organizer/events/:id/bookings returns 404
+[0mGET /api/v1/organizer/events/61/bookings [33m403[0m 1.019 ms - 223[0m
+  ✅ PASS: Attendee GET /organizer/events/:id/bookings returns 403
+[0mGET /api/v1/organizer/events/61/bookings?status=CONFIRMED [32m200[0m 4.115 ms - 659[0m
+  ✅ PASS: Status filter CONFIRMED returns exact 3 confirmed bookings
+[0mGET /api/v1/organizer/events/61/bookings?search=%D8%A3%D8%AD%D9%85%D8%AF [32m200[0m 5.437 ms - 468[0m
+  ✅ PASS: Search by Arabic customer name filters accurately
+[0mGET /api/v1/organizer/events/61/bookings?format=csv [32m200[0m 16.879 ms - 568[0m
+  ✅ PASS: GET /organizer/events/:id/bookings?format=csv returns 200
+  ✅ PASS: CSV response sets text/csv and safe Content-Disposition filename
+  ✅ PASS: CSV starts with UTF-8 BOM and expected header row
+  ✅ PASS: CSV contains Arabic customer name intact
+  ✅ PASS: CSV neutralizes customer name starting with '=' using leading apostrophe
+[0mGET /api/v1/organizer/events/62/bookings [32m200[0m 3.864 ms - 78[0m
+  ✅ PASS: Event with zero bookings returns empty array and total=0
+[0mGET /api/v1/organizer/events/62/bookings?format=csv [32m200[0m 2.454 ms - 93[0m
+  ✅ PASS: Event with zero bookings CSV returns header row only
+
+==================================================
+Verification Complete: 101 Passed, 0 Failed
+==================================================
