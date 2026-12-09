@@ -4,6 +4,11 @@ import { ok } from "../../common/response.js";
 import { z } from "zod";
 import { verifyCheckinSchema, listCheckinsQuerySchema } from "./checkins.schemas.js";
 import { checkinsService } from "./checkins.service.js";
+import {
+  isGateBusinessError,
+  presentGateFailure,
+  presentGateSuccess,
+} from "./checkins.presenter.js";
 
 const idParamSchema = z.object({
   id: z.coerce.number().int().positive({ message: "Invalid ID parameter" }),
@@ -14,8 +19,13 @@ export const verifyTicketCheckin: RequestHandler = async (req, res, next) => {
     if (!req.user) throw new AppError(401, "UNAUTHORIZED", "Authentication required");
     const input = verifyCheckinSchema.parse(req.body);
     const result = await checkinsService.verifyTicket(req.user, input);
-    res.status(200).json(ok(result));
+    res.status(200).json(ok(presentGateSuccess(result)));
   } catch (err) {
+    // Frontend gate UI expects HTTP 200 + data.valid/code rather than envelope errors.
+    if (isGateBusinessError(err)) {
+      res.status(200).json(ok(presentGateFailure(err)));
+      return;
+    }
     next(err);
   }
 };

@@ -15,8 +15,36 @@ export const createBooking: RequestHandler = async (req, res, next) => {
   try {
     if (!req.user) throw new AppError(401, "UNAUTHORIZED", "Authentication required");
     const input = createBookingSchema.parse(req.body);
-    const booking = await bookingsService.createBooking(req.user.id, input);
-    res.status(201).json(ok(booking));
+    const { confirmImmediately, attendees, ...createInput } = input;
+    const booking = await bookingsService.createBooking(req.user.id, createInput);
+
+    if (!confirmImmediately) {
+      res.status(201).json(ok(booking));
+      return;
+    }
+
+    const payResult = await bookingsService.payBooking(req.user.id, booking.id, {
+      method: "MOCK",
+    });
+    if (!payResult.success) {
+      const failure = payResult as {
+        success: false;
+        error?: { code?: string; message?: string };
+      };
+      throw new AppError(
+        402,
+        failure.error?.code ?? "PAYMENT_FAILED",
+        failure.error?.message ?? "Payment failed"
+      );
+    }
+
+    const attendeeName = attendees?.[0]?.name?.trim() || req.user.name;
+    const attendeeEmail = attendees?.[0]?.email?.trim() || req.user.email;
+    const bundle = await bookingsService.getFeBookingBundle(req.user.id, booking.id, {
+      name: attendeeName,
+      email: attendeeEmail,
+    });
+    res.status(201).json(ok(bundle));
   } catch (err) {
     next(err);
   }

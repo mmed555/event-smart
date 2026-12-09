@@ -570,6 +570,8 @@ export function buildOpenApiSpec() {
         get: op({
           tag: "Events",
           summary: "Search and list public events",
+          description:
+            "Returns frontend EventItem view models (`cat`, `left`, `img`, `venue` string, Title-Case `status`, optional `tiers`). Query accepts `date` (mapped to same-day dateFrom/dateTo) and Title-Case `format`.",
           auth: "public",
           query: publicEventsQuerySchema,
           rateLimit: SEARCH_LIMIT,
@@ -578,6 +580,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Events",
           summary: "Create a new event (DRAFT)",
+          description:
+            "Accepts canonical fields (`categoryId`, `startAt`, `endAt`, …) or frontend EventItem-like fields (`cat`, `date`, `venue`, `img`, `left`). Response is an EventItem view model.",
           auth: "bearer",
           roles: ["ORGANIZER", "ADMIN"],
           permission: "events.create",
@@ -589,6 +593,7 @@ export function buildOpenApiSpec() {
         get: op({
           tag: "Events",
           summary: "Get event details",
+          description: "Returns a frontend EventItem view model including tiers, agenda, speakers, and sponsors when present.",
           auth: "optional",
           params: [pathParam("id")],
           errors: [400, 404],
@@ -947,6 +952,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Bookings",
           summary: "Create pending booking and reserve tickets",
+          description:
+            "Canonical body: `{ eventId, items:[{ ticketTypeId, quantity }] }` → PENDING booking. Frontend body: `{ eventId, tierId, quantity, attendees? }` → create+MOCK pay and return `{ booking, tickets }` with FE field names.",
           auth: "bearer",
           roles: ["ATTENDEE", "ADMIN"],
           permission: "bookings.create",
@@ -1023,6 +1030,8 @@ export function buildOpenApiSpec() {
         post: op({
           tag: "Check-ins",
           summary: "Verify signed QR ticket and check in attendee",
+          description:
+            "Accepts `{ token }` or frontend `{ qrToken }`. Atomic anti-replay unchanged. HTTP 200 envelope with `data.valid` and UI codes `ADMIT|DUPLICATE|INVALID|REVOKED` (domain reasons retained in `data.reason` on failure).",
           auth: "bearer",
           roles: ["ORGANIZER", "ADMIN"],
           permission: "checkins.verify",
