@@ -393,6 +393,72 @@ async function main() {
     }
   }
 
+  // 6b. Demo published event for smoke booking (owned by mona@techevents.eg)
+  const demoOrganizer = await prisma.user.findUnique({
+    where: { email: "mona@techevents.eg" },
+    select: { id: true },
+  });
+  const demoCategory = await prisma.eventCategory.findFirst({
+    where: { slug: "conference" },
+    select: { id: true },
+  });
+  const demoVenue = await prisma.venue.findFirst({
+    where: { city: "Cairo" },
+    select: { id: true },
+  });
+  if (demoOrganizer && demoCategory && demoVenue) {
+    const demoTitle = "Cairo Tech Summit Demo 2026";
+    const existingDemoEvent = await prisma.event.findFirst({
+      where: { title: demoTitle, organizerId: demoOrganizer.id },
+      include: { ticketTypes: true },
+    });
+    if (!existingDemoEvent) {
+      const startAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const endAt = new Date(startAt.getTime() + 8 * 60 * 60 * 1000);
+      const demoEvent = await prisma.event.create({
+        data: {
+          organizerId: demoOrganizer.id,
+          categoryId: demoCategory.id,
+          venueId: demoVenue.id,
+          title: demoTitle,
+          description:
+            "Seeded demo conference for local FE↔BE booking and gate smoke tests.",
+          format: "IN_PERSON",
+          capacity: 200,
+          startAt,
+          endAt,
+          status: "PUBLISHED",
+          publishedAt: new Date(),
+          ticketTypes: {
+            create: [
+              {
+                name: "General Admission",
+                price: 250,
+                capacity: 150,
+                availableQuantity: 150,
+              },
+              {
+                name: "VIP Pass",
+                price: 750,
+                capacity: 50,
+                availableQuantity: 50,
+              },
+            ],
+          },
+          analytics: { create: {} },
+        },
+        include: { ticketTypes: true },
+      });
+      console.log(
+        `   demo event:       created "${demoTitle}" (ID: ${demoEvent.id}, tiers: ${demoEvent.ticketTypes.length})`
+      );
+    } else {
+      console.log(`   demo event:       exists "${demoTitle}" (ID: ${existingDemoEvent.id})`);
+    }
+  } else {
+    console.log("   demo event:       SKIPPED (organizer/category/venue missing)");
+  }
+
   // 6. Service Categories & Services (Marketplace Logistics Taxonomy)
   const SERVICE_TAXONOMY = [
     {

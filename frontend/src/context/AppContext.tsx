@@ -40,6 +40,7 @@ import {
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService } from '../services/eventsService';
 import { authService } from '../services/authService';
+import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
 import { IS_MOCK_FALLBACK } from '../services/apiClient';
 import {
   INITIAL_ADMIN_USERS,
@@ -232,7 +233,9 @@ interface AppContextType {
   gateScans: GateScanRecord[];
   gateOpen: boolean;
   toggleGate: () => void;
-  verifyGateTicket: (code: string) => { status: 'ADMIT' | 'DUPLICATE' | 'INVALID'; reason?: string; ticket?: DigitalTicket };
+  verifyGateTicket: (
+    code: string
+  ) => Promise<{ status: 'ADMIT' | 'DUPLICATE' | 'INVALID'; reason?: string; ticket?: DigitalTicket }>;
   organizerRfqs: OrganizerRFQPayload[];
   createOrganizerRFQ: (rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>) => string;
   organizerQuotes: Record<string, OrganizerQuotationComparison[]>;
@@ -442,140 +445,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsLoading((prev) => !prev);
   };
 
-  // Initial Bookings & Digital Tickets matching Figma prototype
-  const [bookings, setBookings] = useState<Booking[]>([
-    {
-      id: 'BK-2026-01942',
-      eventId: 1,
-      eventTitle: 'قمة القاهرة التقنية 2026',
-      eventDate: '14-15 مارس 2026',
-      venue: 'CICC (Cairo International Convention Center)',
-      tierName: '3 تذاكر',
-      quantity: 3,
-      unitPrice: 200,
-      total: 650,
-      status: 'Confirmed',
-      createdAt: '2026-03-01',
-      qrToken: 'EVQ-2026-TCS-00744',
-      attendeeName: 'أحمد حسن',
-      attendeeEmail: 'ahmed.hassan@example.com',
-    },
-    {
-      id: 'BK-2026-01811',
-      eventId: 2,
-      eventTitle: 'مؤتمر تجربة المستخدم والتصميم 2026',
-      eventDate: '21 مارس 2026',
-      venue: 'The GrEEK Campus, Downtown Cairo',
-      tierName: '1 تذكرة',
-      quantity: 1,
-      unitPrice: 250,
-      total: 250,
-      status: 'Pending',
-      createdAt: '2026-03-05',
-      qrToken: 'EVQ-2026-UDC-00311',
-      attendeeName: 'أحمد حسن',
-      attendeeEmail: 'ahmed.hassan@example.com',
-    },
-    {
-      id: 'BK-2025-00492',
-      eventId: 3,
-      eventTitle: 'ملتقى الذكاء الاصطناعي السنوي 2025',
-      eventDate: '15 ديسمبر 2025',
-      venue: 'AUC New Cairo',
-      tierName: 'تذكرة حضور',
-      quantity: 1,
-      unitPrice: 200,
-      total: 200,
-      status: 'Completed',
-      createdAt: '2025-11-20',
-      qrToken: 'EVQ-2025-AI-00092',
-      attendeeName: 'أحمد حسن',
-      attendeeEmail: 'ahmed.hassan@example.com',
-    },
-  ]);
-
-  const [tickets, setTickets] = useState<DigitalTicket[]>([
-    {
-      id: 'TKT-00744',
-      bookingId: 'BK-2026-01942',
-      eventId: 1,
-      eventTitle: 'قمة القاهرة التقنية 2026',
-      eventDate: '14-15 مارس 2026',
-      eventTime: '09:00 – 18:00',
-      venue: 'CICC (Cairo International Convention Center)',
-      city: 'Cairo',
-      seat: 'Hall A · Row G · Seat 14',
-      tierName: 'تذكرة عادية',
-      status: 'Confirmed',
-      qrToken: 'EVQ-2026-TCS-00744',
-      attendeeName: 'أحمد حسن',
-      gate: 'Gate A',
-    },
-    {
-      id: 'TKT-00743',
-      bookingId: 'BK-2026-01942',
-      eventId: 1,
-      eventTitle: 'قمة القاهرة التقنية 2026',
-      eventDate: '14-15 مارس 2026',
-      eventTime: '09:00 – 18:00',
-      venue: 'CICC (Cairo International Convention Center)',
-      city: 'Cairo',
-      seat: 'Hall A · Row G · Seat 15',
-      tierName: 'تذكرة عادية',
-      status: 'Confirmed',
-      qrToken: 'EVQ-2026-TCS-00743',
-      attendeeName: 'أحمد حسن',
-      gate: 'Gate A',
-    },
-    {
-      id: 'TKT-00742',
-      bookingId: 'BK-2026-01942',
-      eventId: 1,
-      eventTitle: 'قمة القاهرة التقنية 2026',
-      eventDate: '14-15 مارس 2026',
-      eventTime: '09:00 – 18:00',
-      venue: 'CICC (Cairo International Convention Center)',
-      city: 'Cairo',
-      seat: 'VIP Lounge · Row A · Seat 01',
-      tierName: 'تذكرة VIP',
-      status: 'Confirmed',
-      qrToken: 'EVQ-2026-TCS-00742',
-      attendeeName: 'أحمد حسن',
-      gate: 'VIP Gate',
-    },
-    {
-      id: 'TKT-00311',
-      bookingId: 'BK-2026-01811',
-      eventId: 2,
-      eventTitle: 'مؤتمر تجربة المستخدم والتصميم 2026',
-      eventDate: '21 مارس 2026',
-      eventTime: '10:00 – 17:00',
-      venue: 'The GrEEK Campus, Downtown Cairo',
-      city: 'Cairo',
-      seat: 'Auditorium B · Row C · Seat 08',
-      tierName: 'تذكرة عادية',
-      status: 'Reserved',
-      qrToken: 'EVQ-2026-UDC-00311',
-      attendeeName: 'أحمد حسن',
-      gate: 'Gate 2',
-    },
-    {
-      id: 'TKT-00092',
-      bookingId: 'BK-2025-00492',
-      eventId: 3,
-      eventTitle: 'ملتقى الذكاء الاصطناعي السنوي 2025',
-      eventDate: '15 ديسمبر 2025',
-      eventTime: '10:00 – 16:00',
-      venue: 'AUC New Cairo',
-      city: 'Cairo',
-      seat: 'Hall 1 · Seat 08',
-      tierName: 'تذكرة حضور',
-      status: 'Used',
-      qrToken: 'EVQ-2025-AI-00092',
-      attendeeName: 'أحمد حسن',
-      gate: 'Gate 3',
-    },
-  ]);
+  // Live mode starts empty; mock fallback fills via ticketsService when offline.
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [tickets, setTickets] = useState<DigitalTicket[]>([]);
 
   const go = (newScreen: ScreenId, params: ScreenParams = {}) => {
     setScreenParams(params);
@@ -643,6 +515,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const applyBookingBundle = (
+    eventId: number,
+    tierUpdates: Array<{ tierId: string; quantity: number }>,
+    bundle: { booking: Booking; tickets: DigitalTicket[] },
+    toastMessage: string
+  ) => {
+    const totalQty = tierUpdates.reduce((sum, t) => sum + t.quantity, 0);
+    setEvents((prev) =>
+      prev.map((ev) => {
+        if (ev.id !== eventId) return ev;
+        return {
+          ...ev,
+          left: Math.max(0, ev.left - totalQty),
+          tiers: ev.tiers?.map((t) => {
+            const match = tierUpdates.find((u) => u.tierId === t.id);
+            if (!match) return t;
+            return { ...t, remaining: Math.max(0, t.remaining - match.quantity) };
+          }),
+        };
+      })
+    );
+    setBookings((prev) => [bundle.booking, ...prev]);
+    setTickets((prev) => [...bundle.tickets, ...prev]);
+    setNotifications((prev) => [
+      {
+        id: `n-${Date.now()}`,
+        role: 'attendee',
+        title: 'Booking Confirmed',
+        body: toastMessage,
+        read: false,
+        timestamp: 'Just now',
+        link: { screen: 'tickets' },
+      },
+      ...prev,
+    ]);
+    showToast(toastMessage, 'ok');
+  };
+
   const bookTickets = async (
     eventId: number,
     tierId: string,
@@ -653,80 +563,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetEvent = events.find((e) => e.id === eventId);
     if (!targetEvent) return false;
 
-    const tier = targetEvent.tiers?.find((t) => t.id === tierId);
-    const unitPrice = tier ? tier.price : targetEvent.price;
-    const tierName = tier ? tier.name : 'Standard Pass';
-
-    const bookingId = `BK-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const qrToken = `EVQ-${targetEvent.id}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 7)}`;
-
-    const newBooking: Booking = {
-      id: bookingId,
-      eventId: targetEvent.id,
-      eventTitle: targetEvent.title,
-      eventDate: targetEvent.date,
-      venue: `${targetEvent.venue}, ${targetEvent.city}`,
-      tierName,
-      quantity,
-      unitPrice,
-      total: unitPrice * quantity,
-      status: 'Confirmed',
-      createdAt: new Date().toISOString().split('T')[0],
-      qrToken,
-      attendeeName,
-      attendeeEmail,
-    };
-
-    const newTicket: DigitalTicket = {
-      id: `TKT-${Math.floor(10000 + Math.random() * 90000)}`,
-      bookingId,
-      eventId: targetEvent.id,
-      eventTitle: targetEvent.title,
-      eventDate: targetEvent.date,
-      eventTime: targetEvent.time || '09:00 – 17:00',
-      venue: targetEvent.venue,
-      city: targetEvent.city,
-      seat: `Section A · General Access`,
-      tierName,
-      status: 'Confirmed',
-      qrToken,
-      attendeeName,
-      gate: 'Gate 1',
-    };
-
-    // Update remaining count
-    setEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === eventId
-          ? {
-              ...ev,
-              left: Math.max(0, ev.left - quantity),
-              tiers: ev.tiers?.map((t) =>
-                t.id === tierId ? { ...t, remaining: Math.max(0, t.remaining - quantity) } : t
-              ),
-            }
-          : ev
-      )
-    );
-
-    setBookings((prev) => [newBooking, ...prev]);
-    setTickets((prev) => [newTicket, ...prev]);
-
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
-        role: 'attendee',
-        title: 'Booking Confirmed',
-        body: `Your ticket for ${targetEvent.title} is ready.`,
-        read: false,
-        timestamp: 'Just now',
-        link: { screen: 'tickets' },
-      },
-      ...prev,
-    ]);
-
-    showToast('Booking successful! Your QR ticket is ready.', 'ok');
-    return true;
+    try {
+      const bundle = await ticketsService.createBooking({
+        eventId,
+        tierId,
+        quantity,
+        attendees: [{ name: attendeeName, email: attendeeEmail }],
+      });
+      applyBookingBundle(
+        eventId,
+        [{ tierId, quantity }],
+        bundle,
+        `Booking successful! Your QR ticket for ${targetEvent.title} is ready.`
+      );
+      return true;
+    } catch (error) {
+      showToast(getTicketsApiErrorMessage(error, 'Booking failed'), 'err');
+      return false;
+    }
   };
 
   const bookMultiTickets = async (
@@ -742,125 +596,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const activeItems = items.filter((it) => it.quantity > 0);
     if (activeItems.length === 0) return { success: false, bookingId: '' };
 
-    const bookingId = `BK-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const qrToken = `EVQ-${targetEvent.id}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 7)}`;
+    try {
+      const attendeePayload =
+        attendees && attendees.length > 0
+          ? attendees.map((a) => ({ name: a.name || buyerName, email: buyerEmail }))
+          : [{ name: buyerName, email: buyerEmail }];
 
-    let grandTotal = 0;
-    let totalQty = 0;
-    const tierSummaries: string[] = [];
-    const newTicketsList: DigitalTicket[] = [];
+      const bundle = await ticketsService.createBookingWithItems({
+        eventId,
+        items: activeItems.map((it) => ({
+          ticketTypeId: Number(it.tierId),
+          quantity: it.quantity,
+        })),
+        confirmImmediately: true,
+        attendees: attendeePayload,
+      });
 
-    const attendeePool = [...(attendees || [])];
-
-    activeItems.forEach((item, tierIdx) => {
-      const tier = targetEvent.tiers?.find((t) => t.id === item.tierId);
-      const unitPrice = tier ? tier.price : targetEvent.price;
-      const tierName = tier ? tier.name : 'Standard Pass';
-      const lineTotal = unitPrice * item.quantity;
-
-      grandTotal += lineTotal;
-      totalQty += item.quantity;
-      tierSummaries.push(`${item.quantity}x ${tierName}`);
-
-      for (let i = 0; i < item.quantity; i++) {
-        const specificAttendeeIdx = attendeePool.findIndex((a) => a.tierId === item.tierId);
-        let assignedName = buyerName;
-        if (specificAttendeeIdx !== -1) {
-          assignedName = attendeePool[specificAttendeeIdx].name || buyerName;
-          attendeePool.splice(specificAttendeeIdx, 1);
-        } else if (attendeePool.length > 0) {
-          assignedName = attendeePool.shift()?.name || buyerName;
-        }
-
-        const ticketToken = `EVQ-${targetEvent.id}-${tier?.id || 'T'}-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
-        const isVip = tierName.toLowerCase().includes('vip');
-        const seatLabel = isVip
-          ? `VIP Hall · Row ${String.fromCharCode(65 + tierIdx)} · Seat ${10 + i}`
-          : `Main Hall · Row ${String.fromCharCode(67 + i)} · Seat ${15 + i}`;
-
-        newTicketsList.push({
-          id: `TKT-${Math.floor(10000 + Math.random() * 90000)}`,
-          bookingId,
-          eventId: targetEvent.id,
-          eventTitle: targetEvent.title,
-          eventDate: targetEvent.date,
-          eventTime: targetEvent.time || '09:00 – 17:00',
-          venue: targetEvent.venue,
-          city: targetEvent.city,
-          seat: seatLabel,
-          tierName,
-          status: 'Confirmed',
-          qrToken: ticketToken,
-          attendeeName: assignedName,
-          gate: isVip ? 'VIP Gate A' : 'Gate 2',
-        });
-      }
-    });
-
-    const newBooking: Booking = {
-      id: bookingId,
-      eventId: targetEvent.id,
-      eventTitle: targetEvent.title,
-      eventDate: targetEvent.date,
-      venue: `${targetEvent.venue}, ${targetEvent.city}`,
-      tierName: tierSummaries.join(' + '),
-      quantity: totalQty,
-      unitPrice: Math.round(grandTotal / totalQty),
-      total: grandTotal,
-      status: 'Confirmed',
-      createdAt: new Date().toISOString().split('T')[0],
-      qrToken,
-      attendeeName: buyerName,
-      attendeeEmail: buyerEmail,
-    };
-
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id !== eventId) return ev;
-        return {
-          ...ev,
-          left: Math.max(0, ev.left - totalQty),
-          tiers: ev.tiers?.map((t) => {
-            const matchItem = activeItems.find((it) => it.tierId === t.id);
-            if (matchItem) {
-              return { ...t, remaining: Math.max(0, t.remaining - matchItem.quantity) };
-            }
-            return t;
-          }),
-        };
-      })
-    );
-
-    setBookings((prev) => [newBooking, ...prev]);
-    setTickets((prev) => [...newTicketsList, ...prev]);
-
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
-        role: 'attendee',
-        title: 'Booking Confirmed',
-        body: `You booked ${totalQty} ticket(s) for ${targetEvent.title}.`,
-        read: false,
-        timestamp: 'Just now',
-        link: { screen: 'tickets' },
-      },
-      ...prev,
-    ]);
-
-    showToast(`Confirmed ${totalQty} ticket(s) successfully! Check your tickets wallet.`, 'ok');
-    return { success: true, bookingId };
+      const totalQty = activeItems.reduce((sum, it) => sum + it.quantity, 0);
+      applyBookingBundle(
+        eventId,
+        activeItems.map((it) => ({ tierId: it.tierId, quantity: it.quantity })),
+        bundle,
+        `Confirmed ${totalQty} ticket(s) for ${targetEvent.title}. Check your tickets wallet.`
+      );
+      return { success: true, bookingId: bundle.booking.id };
+    } catch (error) {
+      showToast(getTicketsApiErrorMessage(error, 'Booking failed'), 'err');
+      return { success: false, bookingId: '' };
+    }
   };
 
   const payBooking = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, status: 'Confirmed' } : b))
-    );
-    setTickets((prev) =>
-      prev.map((tk) =>
-        tk.bookingId === bookingId ? { ...tk, status: 'Confirmed' } : tk
-      )
-    );
-    showToast('Payment confirmed! QR tickets activated.', 'ok');
+    void (async () => {
+      try {
+        await ticketsService.payBooking(bookingId);
+        setBookings((prev) =>
+          prev.map((b) => (b.id === bookingId ? { ...b, status: 'Confirmed' } : b))
+        );
+        setTickets((prev) =>
+          prev.map((tk) =>
+            tk.bookingId === bookingId ? { ...tk, status: 'Confirmed' } : tk
+          )
+        );
+        showToast('Payment confirmed! QR tickets activated.', 'ok');
+      } catch (error) {
+        showToast(getTicketsApiErrorMessage(error, 'Payment failed'), 'err');
+      }
+    })();
   };
 
   // Super Admin Domain States
@@ -1295,73 +1077,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const verifyGateTicket = (code: string): { status: 'ADMIT' | 'DUPLICATE' | 'INVALID'; reason?: string; ticket?: DigitalTicket } => {
+  const verifyGateTicket = async (
+    code: string
+  ): Promise<{ status: 'ADMIT' | 'DUPLICATE' | 'INVALID'; reason?: string; ticket?: DigitalTicket }> => {
     if (!gateOpen) {
       showToast('البوابة متوقفة مؤقتاً عن استقبال الحضور!', 'err');
       return { status: 'INVALID', reason: 'Gate is paused by operations team.' };
     }
 
-    const cleanCode = code.trim().toUpperCase();
-    const existingTicket = tickets.find((t) => t.qrToken?.toUpperCase() === cleanCode || t.id.toUpperCase() === cleanCode);
-
+    const cleanCode = code.trim();
     const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
-    if (!existingTicket) {
-      const invalidRecord: GateScanRecord = {
+    try {
+      const result = await ticketsService.verifyGateQR(cleanCode);
+      const status: 'ADMIT' | 'DUPLICATE' | 'INVALID' =
+        result.code === 'ADMIT' ? 'ADMIT' : result.code === 'DUPLICATE' ? 'DUPLICATE' : 'INVALID';
+
+      const scanRecord: GateScanRecord = {
         id: `scan_${Date.now()}`,
-        ticketId: cleanCode || 'UNKNOWN-HASH',
-        attendeeName: 'غير معروف (تذكرة غير مسجلة)',
-        eventTitle: 'Tech Summit Cairo 2026',
-        tier: 'غير صالحة',
+        ticketId: result.ticket?.qrToken || cleanCode || 'UNKNOWN-HASH',
+        attendeeName:
+          result.attendeeName ||
+          result.ticket?.attendeeName ||
+          (status === 'INVALID' ? 'غير معروف (تذكرة غير مسجلة)' : 'Attendee'),
+        eventTitle: result.ticket?.eventTitle || 'Gate Scan',
+        tier: result.ticket?.tierName || (status === 'INVALID' ? 'غير صالحة' : ''),
         timestamp: nowTime,
-        status: 'INVALID',
-        rejectionReason: 'فشل التوقيع الرقمي / التذكرة غير موجودة بالنظام',
+        status,
+        ...(status !== 'ADMIT'
+          ? { rejectionReason: result.message || result.reason || result.code }
+          : {}),
         gateName: 'Gate A - Smart Scan',
       };
-      setGateScans((prev) => [invalidRecord, ...prev]);
-      showToast('تذكرة غير صالحة! تم رفض الدخول وتسجيل محاولة مشبوهة.', 'err');
-      return { status: 'INVALID', reason: 'Cryptographic Signature Mismatch / Invalid Ticket Hash.' };
+      setGateScans((prev) => [scanRecord, ...prev]);
+
+      if (status === 'ADMIT' && result.ticket?.id) {
+        setTickets((prev) =>
+          prev.map((t) =>
+            t.id === result.ticket!.id || t.qrToken === cleanCode ? { ...t, status: 'Used' } : t
+          )
+        );
+        showToast(`مرحباً بك ${scanRecord.attendeeName}! تم التحقق بنجاح.`, 'ok');
+        return { status: 'ADMIT', ticket: { ...result.ticket, status: 'Used' } };
+      }
+
+      if (status === 'DUPLICATE') {
+        showToast('تنبيه أمني: التذكرة مستخدمة مسبقاً! تم رفض الدخول المتكرر.', 'err');
+        return { status: 'DUPLICATE', reason: result.message || result.reason };
+      }
+
+      showToast('تذكرة غير صالحة! تم رفض الدخول.', 'err');
+      return { status: 'INVALID', reason: result.message || result.reason };
+    } catch (error) {
+      showToast(getTicketsApiErrorMessage(error, 'Check-in failed'), 'err');
+      return { status: 'INVALID', reason: getTicketsApiErrorMessage(error, 'Check-in failed') };
     }
-
-    if (existingTicket.status === 'Used') {
-      const duplicateRecord: GateScanRecord = {
-        id: `scan_${Date.now()}`,
-        ticketId: existingTicket.qrToken || existingTicket.id,
-        attendeeName: `${existingTicket.attendeeName} (محاولة مكررة)`,
-        attendeeEmail: 'visitor@example.com',
-        eventTitle: existingTicket.eventTitle,
-        tier: existingTicket.tierName,
-        timestamp: nowTime,
-        status: 'DUPLICATE',
-        rejectionReason: 'محاولة إعادة استخدام التذكرة (Anti-Replay Violation) - تم الدخول مسبقاً',
-        gateName: 'Gate A - Smart Scan',
-      };
-      setGateScans((prev) => [duplicateRecord, ...prev]);
-      showToast('تنبيه أمني: التذكرة مستخدمة مسبقاً! تم رفض الدخول المتكرر.', 'err');
-      return { status: 'DUPLICATE', reason: 'Ticket already marked USED. Anti-replay transaction triggered.' };
-    }
-
-    // Success admit
-    const admitRecord: GateScanRecord = {
-      id: `scan_${Date.now()}`,
-      ticketId: existingTicket.qrToken || existingTicket.id,
-      attendeeName: existingTicket.attendeeName,
-      attendeeEmail: 'visitor@example.com',
-      eventTitle: existingTicket.eventTitle,
-      tier: existingTicket.tierName,
-      timestamp: nowTime,
-      status: 'ADMIT',
-      gateName: 'Gate A - Smart Scan',
-    };
-    setGateScans((prev) => [admitRecord, ...prev]);
-
-    // Update ticket state to Used
-    setTickets((prev) =>
-      prev.map((t) => (t.id === existingTicket.id ? { ...t, status: 'Used' } : t))
-    );
-
-    showToast(`مرحباً بك ${existingTicket.attendeeName}! تم التحقق بنجاح (${existingTicket.tierName}).`, 'ok');
-    return { status: 'ADMIT', ticket: { ...existingTicket, status: 'Used' } };
   };
 
   const createOrganizerRFQ = (rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>): string => {

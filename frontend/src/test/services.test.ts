@@ -47,7 +47,7 @@ describe('Frontend API Services & Adapters', () => {
   it('ticketsService.createBooking creates booking and digital tickets', async () => {
     const result = await ticketsService.createBooking({
       eventId: 1,
-      tierId: 'general',
+      tierId: '1',
       quantity: 2,
       attendees: [{ name: 'Attendee 1' }, { name: 'Attendee 2' }],
     });
