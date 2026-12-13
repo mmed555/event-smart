@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { useI18n } from '../../i18n';
 import { AdminFormSkeleton } from '../../components/ui/skeleton';
 import {
@@ -92,7 +93,11 @@ export const BroadcastView: React.FC = () => {
                   <option value="attendee">{isAr ? 'حضور الفعاليات فقط' : 'Attendees Only'}</option>
                 </select>
                 <span className="mt-1 block text-[11px] font-mono text-blue-600">
-                  {isAr ? 'الوصول المتوقع:' : 'Estimated reach:'} ~{getRecipientEstimate().toLocaleString()} {isAr ? 'مستلم' : 'users'}
+                  {IS_MOCK_FALLBACK
+                    ? `${isAr ? 'الوصول المتوقع:' : 'Estimated reach:'} ~${getRecipientEstimate().toLocaleString()} ${isAr ? 'مستلم' : 'users'}`
+                    : isAr
+                      ? 'يُحتسب عدد المستلمين بعد الإرسال'
+                      : 'Recipient count is returned after send'}
                 </span>
               </div>
 

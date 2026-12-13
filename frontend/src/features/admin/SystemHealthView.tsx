@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { useI18n } from '../../i18n';
 import { AdminSystemHealthSkeleton } from '../../components/ui/skeleton';
 import {
@@ -23,7 +24,7 @@ import {
 import clsx from 'clsx';
 
 export const SystemHealthView: React.FC = () => {
-  const { adminMetrics, isLoading } = useApp();
+  const { adminMetrics, isLoading, refreshAdminHealth } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
 
@@ -35,7 +36,9 @@ export const SystemHealthView: React.FC = () => {
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 600);
+    void refreshAdminHealth().finally(() => {
+      setTimeout(() => setIsRefreshing(false), 600);
+    });
   };
 
   // Mock live telemetry events
@@ -196,7 +199,7 @@ export const SystemHealthView: React.FC = () => {
           </div>
           <div>
             <div className="font-mono text-2xl font-black text-slate-900">
-              0.29 s
+              {IS_MOCK_FALLBACK ? '0.29 s' : `${adminMetrics.gateCheckinAvgMs} ms`}
             </div>
             <div className="flex items-center gap-1 text-[11px] font-bold text-purple-600 mt-1">
               <CheckCircle className="size-3" />
@@ -220,11 +223,15 @@ export const SystemHealthView: React.FC = () => {
           </div>
           <div>
             <div className="font-mono text-2xl font-black text-slate-900">
-              {adminMetrics.dbPoolUsagePercent}% <span className="text-xs text-slate-400 font-normal">Pool</span>
+              {adminMetrics.dbPoolUsagePercent}{IS_MOCK_FALLBACK ? '%' : ' ms'}{' '}
+              <span className="text-xs text-slate-400 font-normal">{IS_MOCK_FALLBACK ? 'Pool' : 'DB ping'}</span>
             </div>
             <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 mt-1">
               <HardDrive className="size-3" />
-              <span>RAM: {adminMetrics.memoryUsagePercent}% utilized</span>
+              <span>
+                RAM: {adminMetrics.memoryUsagePercent}
+                {IS_MOCK_FALLBACK ? '% utilized' : ' MB heap'}
+              </span>
             </div>
           </div>
           <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -243,10 +250,12 @@ export const SystemHealthView: React.FC = () => {
             </div>
           </div>
           <div>
-            <div className="font-mono text-2xl font-black text-slate-900">94.6%</div>
+            <div className="font-mono text-2xl font-black text-slate-900">
+              {IS_MOCK_FALLBACK ? '94.6%' : '—'}
+            </div>
             <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
               <CheckCircle className="size-3" />
-              <span>0.4ms average retrieval</span>
+              <span>{IS_MOCK_FALLBACK ? '0.4ms average retrieval' : 'Not reported by analytics'}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -289,10 +298,10 @@ export const SystemHealthView: React.FC = () => {
             </div>
           </div>
           <div>
-            <div className="font-mono text-2xl font-black text-slate-900">18.2%</div>
+            <div className="font-mono text-2xl font-black text-slate-900">{IS_MOCK_FALLBACK ? '18.2%' : '—'}</div>
             <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
               <TrendingUp className="size-3" />
-              <span>Optimal load distribution</span>
+              <span>{IS_MOCK_FALLBACK ? 'Optimal load distribution' : 'Not reported by analytics'}</span>
             </div>
           </div>
           <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -311,7 +320,7 @@ export const SystemHealthView: React.FC = () => {
             </div>
           </div>
           <div>
-            <div className="font-mono text-2xl font-black text-slate-900">100%</div>
+            <div className="font-mono text-2xl font-black text-slate-900">{IS_MOCK_FALLBACK ? '100%' : 'Vault'}</div>
             <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
               <ShieldCheck className="size-3" />
               <span>Encrypted & Zero Public URLs</span>
@@ -376,25 +385,25 @@ export const SystemHealthView: React.FC = () => {
                   nameAr: 'قاعدة البيانات العلائقية (MySQL 8.0)',
                   port: 'localhost:3306 (3NF / 6 Domains)',
                   tech: 'MySQL 8.0+ · Prisma ORM',
-                  latency: '4 ms',
+                  latency: IS_MOCK_FALLBACK ? '4 ms' : `${adminMetrics.dbPoolUsagePercent} ms`,
                   status: 'HEALTHY',
-                  roleBadge: '18 / 64 Conns',
+                  roleBadge: IS_MOCK_FALLBACK ? '18 / 64 Conns' : 'DB ping',
                 },
                 {
                   nameEn: 'Real-Time Gate Sync & Attendance',
                   nameAr: 'بوابة التزامن اللحظي للبوابات',
                   port: 'ws://localhost:5000/socket.io',
                   tech: 'Socket.IO · WebSocket Engine',
-                  latency: '18 ms',
+                  latency: IS_MOCK_FALLBACK ? '18 ms' : '—',
                   status: 'HEALTHY',
-                  roleBadge: '14 Active Gates',
+                  roleBadge: IS_MOCK_FALLBACK ? '14 Active Gates' : 'Not reported',
                 },
                 {
                   nameEn: 'Mock Sandbox Payment Adapter',
                   nameAr: 'محول بوابة الدفع التجريبي (Phase 1)',
                   port: 'Mock Pipeline (/api/v1/checkout)',
                   tech: 'Sandbox Adapter (Stripe/Paymob ready)',
-                  latency: '650 ms',
+                  latency: IS_MOCK_FALLBACK ? '650 ms' : '—',
                   status: 'READY',
                   roleBadge: 'Mock Mode',
                 },
@@ -403,7 +412,7 @@ export const SystemHealthView: React.FC = () => {
                   nameAr: 'خزينة وثائق السجلات والبطاقات الضريبية',
                   port: 'Internal Encrypted Vault',
                   tech: 'Restricted Storage · Zero Public URLs',
-                  latency: '12 ms',
+                  latency: IS_MOCK_FALLBACK ? '12 ms' : '—',
                   status: 'SECURE',
                   roleBadge: 'Isolated Storage',
                 },
@@ -456,7 +465,9 @@ export const SystemHealthView: React.FC = () => {
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-slate-600">{isAr ? 'إجمالي عمليات المسح اليوم:' : 'Total Scans Processed Today:'}</span>
-              <span className="font-mono font-bold text-blue-600">{adminMetrics.totalCheckinsToday.toLocaleString()} scans</span>
+              <span className="font-mono font-bold text-blue-600">
+                {adminMetrics.totalCheckinsToday.toLocaleString()} {IS_MOCK_FALLBACK ? 'scans' : 'tickets sold'}
+              </span>
             </div>
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -486,7 +497,9 @@ export const SystemHealthView: React.FC = () => {
           <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-slate-600">{isAr ? 'دقة استخراج المتطلبات (Intent & Slot Extraction):' : 'Slot Extraction Accuracy:'}</span>
-              <span className="font-mono font-bold text-indigo-600">{adminMetrics.aiExtractionAccuracy}%</span>
+              <span className="font-mono font-bold text-indigo-600">
+                {IS_MOCK_FALLBACK ? `${adminMetrics.aiExtractionAccuracy}%` : '—'}
+              </span>
             </div>
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -503,7 +516,7 @@ export const SystemHealthView: React.FC = () => {
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
               <span className="text-slate-600">{isAr ? 'متوسط استهلاك الرموز (Tokens/req):' : 'Avg Token Consumption:'}</span>
-              <span className="font-mono font-bold text-slate-900">420 tokens / query</span>
+              <span className="font-mono font-bold text-slate-900">{IS_MOCK_FALLBACK ? '420 tokens / query' : '—'}</span>
             </div>
           </div>
         </div>
@@ -527,7 +540,14 @@ export const SystemHealthView: React.FC = () => {
         </div>
 
         <div className="divide-y divide-slate-100">
-          {liveTelemetryLogs.map((log) => (
+          {!IS_MOCK_FALLBACK && (
+            <p className="py-3 text-xs text-slate-500">
+              {isAr
+                ? 'واجهة التحليلات لا تعيد سجل أحداث تشغيلي. القياسات أعلاه مأخوذة من /admin/analytics.'
+                : 'Analytics does not return an operational event stream. The figures above come from /admin/analytics.'}
+            </p>
+          )}
+          {IS_MOCK_FALLBACK && liveTelemetryLogs.map((log) => (
             <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50/50 rounded-xl px-2 transition">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
