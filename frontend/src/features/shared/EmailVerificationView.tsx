@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { authService, getApiErrorMessage } from '../../services/authService';
 import { useI18n } from '../../i18n';
 import { AuthCardSkeleton } from '../../components/ui/skeleton';
 import { MailCheck, RefreshCw, ArrowLeft, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
-import clsx from 'clsx';
 
 export const EmailVerificationView: React.FC = () => {
   const { isLoading: isSkeletonPreview, showToast } = useApp();
@@ -13,16 +13,16 @@ export const EmailVerificationView: React.FC = () => {
   const [searchParams] = useSearchParams();
   const isAr = language === 'ar';
 
-  const emailParam = searchParams.get('email') || 'user@example.com';
+  const emailParam = searchParams.get('email') || '';
+  const tokenParam = searchParams.get('token') || '';
   const purpose = searchParams.get('purpose') || 'verify';
 
-  const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
+  const [token, setToken] = useState(tokenParam);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [timer, setTimer] = useState<number>(60);
   const [canResend, setCanResend] = useState<boolean>(false);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
-
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
     if (timer > 0) {
@@ -37,64 +37,37 @@ export const EmailVerificationView: React.FC = () => {
     return <AuthCardSkeleton />;
   }
 
-  const handleChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-
-    // Auto-focus next box
-    if (value && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').trim().slice(0, 6);
-    if (/^\d+$/.test(pasted)) {
-      const chars = pasted.split('');
-      const newOtp = [...otp];
-      chars.forEach((c, i) => {
-        if (i < 6) newOtp[i] = c;
-      });
-      setOtp(newOtp);
-      const nextFocus = Math.min(chars.length, 5);
-      inputRefs.current[nextFocus]?.focus();
-    }
-  };
-
   const handleResend = () => {
-    if (!canResend) return;
-    setTimer(60);
-    setCanResend(false);
-    showToast(isAr ? 'تم إرسال رمز تحقق جديد إلى بريدك' : 'New verification code sent to your email', 'ok');
+    showToast(
+      isAr
+        ? 'إعادة إرسال رمز التفعيل غير متاحة من الواجهة. استخدم الرمز المرسل إلى بريدك.'
+        : 'Resending the verification token is not available here. Use the token sent to your email.',
+      'info'
+    );
   };
 
-  const handleVerify = () => {
-    const code = otp.join('');
-    if (code.length < 6) return;
+  const handleVerify = async () => {
+    const code = token.trim();
+    if (!code) return;
 
     setIsVerifying(true);
-    setTimeout(() => {
-      setIsVerifying(false);
+    setVerifyError(null);
+    try {
+      await authService.verifyEmailOtp(code);
       setIsSuccess(true);
       showToast(isAr ? 'تم التحقق من الحساب بنجاح!' : 'Verification successful!', 'ok');
-
       setTimeout(() => {
         if (purpose === 'reset') {
-          navigate('/reset-password');
+          navigate(`/reset-password?token=${encodeURIComponent(code)}`);
         } else {
           navigate('/auth');
         }
       }, 1200);
-    }, 800);
+    } catch (error) {
+      setVerifyError(getApiErrorMessage(error, isAr ? 'رمز التحقق غير صالح' : 'Verification token is invalid'));
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -113,7 +86,7 @@ export const EmailVerificationView: React.FC = () => {
             {isAr ? 'تحقق من بريدك الإلكتروني' : 'Verify Your Email'}
           </h1>
           <p className="mt-2 text-xs text-slate-500 leading-relaxed">
-            {isAr ? 'أدخل رمز التحقق المكون من 6 أرقام المرسل إلى' : 'Enter the 6-digit code sent to'}
+            {isAr ? 'أدخل رمز التفعيل المرسل إلى' : 'Enter the verification token sent to'}
           </p>
           <p className="mt-1 text-xs font-bold text-slate-800 font-mono" dir="ltr">
             {emailParam}
@@ -122,34 +95,20 @@ export const EmailVerificationView: React.FC = () => {
 
         {!isSuccess ? (
           <div className="mt-8 space-y-6">
-            {/* 6 Digit Input Boxes */}
-            <div className="flex items-center justify-center gap-2 sm:gap-2.5" dir="ltr" onPaste={handlePaste}>
-              {otp.map((digit, idx) => (
-                <input
-                  key={idx}
-                  ref={(el) => {
-                    inputRefs.current[idx] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(idx, e)}
-                  className={clsx(
-                    'size-11 sm:size-12 text-center text-lg font-black rounded-xl border bg-slate-50/50 text-slate-900 transition focus:bg-white focus:outline-hidden',
-                    digit
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/10'
-                      : 'border-slate-200 focus:border-emerald-500'
-                  )}
-                  autoFocus={idx === 0}
-                />
-              ))}
-            </div>
+            <input
+              type="text"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder={isAr ? 'رمز التفعيل' : 'Verification token'}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:border-emerald-500 focus:outline-hidden"
+              dir="ltr"
+              autoFocus
+            />
+            {verifyError && <p className="text-[11px] font-medium text-red-600">{verifyError}</p>}
 
             <button
-              onClick={handleVerify}
-              disabled={isVerifying || otp.join('').length < 6}
+              onClick={() => void handleVerify()}
+              disabled={isVerifying || token.trim().length < 6}
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-soft hover:bg-emerald-700 active:scale-[0.99] transition disabled:opacity-50"
             >
               {isVerifying ? (

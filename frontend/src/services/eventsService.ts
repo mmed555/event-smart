@@ -208,6 +208,61 @@ export const eventsService = {
     }
   },
 
+  async updateEvent(eventId: number, payload: Record<string, unknown>): Promise<void> {
+    const response = await apiClient.patch<ApiResponse>(`/events/${eventId}`, payload);
+    if (!response.data.success) {
+      throw new Error(response.data.error?.message || 'Failed to update event');
+    }
+  },
+
+  async updateTicketType(
+    eventId: number,
+    ticketTypeId: string,
+    payload: Partial<CreateTicketTypePayload>
+  ): Promise<void> {
+    const response = await apiClient.patch<ApiResponse>(`/events/${eventId}/ticket-types/${ticketTypeId}`, payload);
+    if (!response.data.success) {
+      throw new Error(response.data.error?.message || 'Failed to update ticket type');
+    }
+  },
+
+  async deleteTicketType(eventId: number, ticketTypeId: string): Promise<void> {
+    await apiClient.delete(`/events/${eventId}/ticket-types/${ticketTypeId}`);
+  },
+
+  async updateSchedule(eventId: number, scheduleId: string, payload: Partial<CreateSchedulePayload>): Promise<void> {
+    await apiClient.patch(`/events/${eventId}/schedules/${scheduleId}`, payload);
+  },
+
+  async deleteSchedule(eventId: number, scheduleId: string): Promise<void> {
+    await apiClient.delete(`/events/${eventId}/schedules/${scheduleId}`);
+  },
+
+  async createSpeaker(payload: { name: string; bio?: string; photoPath?: string; linkedinUrl?: string }): Promise<number> {
+    const response = await apiClient.post<ApiResponse<{ id: number }>>('/speakers', payload);
+    if (response.data.success && response.data.data?.id) return response.data.data.id;
+    throw new Error(response.data.error?.message || 'Failed to create speaker');
+  },
+
+  async linkSpeaker(eventId: number, speakerId: number): Promise<void> {
+    await apiClient.post(`/events/${eventId}/speakers`, { speakerId });
+  },
+
+  async unlinkSpeaker(eventId: number, speakerId: string): Promise<void> {
+    await apiClient.delete(`/events/${eventId}/speakers/${speakerId}`);
+  },
+
+  async createSponsor(
+    eventId: number,
+    payload: { name: string; logoPath?: string; tier?: string }
+  ): Promise<void> {
+    await apiClient.post(`/events/${eventId}/sponsors`, payload);
+  },
+
+  async deleteSponsor(eventId: number, sponsorId: string): Promise<void> {
+    await apiClient.delete(`/events/${eventId}/sponsors/${sponsorId}`);
+  },
+
   async createSchedule(eventId: number, payload: CreateSchedulePayload): Promise<void> {
     try {
       const response = await apiClient.post<ApiResponse>(`/events/${eventId}/schedules`, payload);
@@ -312,11 +367,29 @@ export const eventsService = {
       for (const item of eventData.agenda) {
         const schedule = agendaItemToSchedulePayload(eventDate, item);
         if (!schedule) continue;
-        try {
-          await this.createSchedule(created.id, schedule);
-        } catch {
-          // Agenda is non-blocking for submission; ticket types are the hard requirement.
-        }
+        await this.createSchedule(created.id, schedule);
+      }
+    }
+
+    if (eventData.speakers?.length) {
+      for (const speaker of eventData.speakers) {
+        const speakerId = await this.createSpeaker({
+          name: speaker.name,
+          bio: speaker.bio,
+          photoPath: speaker.avatar || undefined,
+          linkedinUrl: speaker.linkedin,
+        });
+        await this.linkSpeaker(created.id, speakerId);
+      }
+    }
+
+    if (eventData.sponsors?.length) {
+      for (const sponsor of eventData.sponsors) {
+        await this.createSponsor(created.id, {
+          name: sponsor.name,
+          logoPath: sponsor.logo || undefined,
+          tier: sponsor.tier,
+        });
       }
     }
 

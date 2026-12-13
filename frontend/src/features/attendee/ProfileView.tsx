@@ -32,6 +32,7 @@ export const ProfileView: React.FC = () => {
   const {
     currentUser,
     updateUserProfile,
+    changePassword,
     showToast,
     tickets,
     bookings,
@@ -167,31 +168,32 @@ export const ProfileView: React.FC = () => {
   // Save all profile changes
   const handleSaveChanges = () => {
     setIsSaving(true);
-    setTimeout(() => {
-      updateUserProfile({
-        name,
-        jobTitle,
-        company,
-        email,
-        phone,
-        city,
-        country,
-        bio,
-        avatar,
-        interests,
-        notificationsEnabled,
-        emailUpdates,
-        smsTickets,
-        twoFactorEnabled,
-      });
-      setIsSaving(false);
-      showToast(
-        language === 'ar'
-          ? 'تم حفظ بيانات الملف الشخصي بنجاح!'
-          : 'Profile and preferences updated successfully!',
-        'ok'
-      );
-    }, 450);
+    void updateUserProfile({
+      name,
+      jobTitle,
+      company,
+      email,
+      phone,
+      city,
+      country,
+      bio,
+      avatar,
+      interests,
+      notificationsEnabled,
+      emailUpdates,
+      smsTickets,
+      twoFactorEnabled,
+    })
+      .then(() => {
+        showToast(
+          language === 'ar'
+            ? 'تم حفظ بيانات الملف الشخصي بنجاح!'
+            : 'Profile and preferences updated successfully!',
+          'ok'
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => setIsSaving(false));
   };
 
   // Discard changes
@@ -1075,13 +1077,22 @@ export const ProfileView: React.FC = () => {
                         );
                         return;
                       }
-                      showToast(
-                        language === 'ar' ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated successfully!',
-                        'ok'
-                      );
-                      setCurrentPassword('');
-                      setNewPassword('');
-                      setConfirmPassword('');
+                      void changePassword(currentPassword, newPassword)
+                        .then(() => {
+                          showToast(
+                            language === 'ar' ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated successfully!',
+                            'ok'
+                          );
+                          setCurrentPassword('');
+                          setNewPassword('');
+                          setConfirmPassword('');
+                        })
+                        .catch(() => {
+                          showToast(
+                            language === 'ar' ? 'تعذر تحديث كلمة المرور' : 'Could not update the password',
+                            'err'
+                          );
+                        });
                     }}
                     className="rounded-xl bg-slate-900 text-white px-3.5 py-1.5 text-xs font-bold hover:bg-slate-800 transition-colors"
                   >

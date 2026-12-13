@@ -147,6 +147,8 @@ export interface DigitalTicket {
   tierName: string;
   status: TicketStatus;
   qrToken: string;
+  qrImageDataUrl?: string;
+  ticketCode?: string;
   attendeeName: string;
   gate: string;
 }

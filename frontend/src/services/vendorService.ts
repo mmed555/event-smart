@@ -165,11 +165,20 @@ export function mapVendorProfile(row: CompanyProfileRow, user?: UserProfile | nu
     rejectionReason: row.rejectionReason || undefined,
     averageRating: row.ratingAverage ?? 0,
     totalReviews: row.reviewsCount ?? 0,
+    completedOrdersCount: 0,
+    activeOrdersCount: 0,
+    totalEarnings: 0,
+    responseRatePercent: 0,
+    onTimeDeliveryRate: 0,
     crNumber: '—',
     taxNumber: '—',
     gallery: [],
     categories: [],
     categoriesAr: [],
+    establishedYear: 0,
+    website: undefined,
+    logo: '',
+    coverImage: '',
   };
 }
 

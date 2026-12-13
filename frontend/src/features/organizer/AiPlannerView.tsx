@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useI18n } from '../../i18n';
 import { AILogisticsItem } from '../../types';
 import { INITIAL_AI_LOGISTICS_ITEMS } from '../../mock/organizerData';
+import { useApp } from '../../context/AppContext';
+import { aiService } from '../../services/aiService';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { CreateRfqModal } from './modals/CreateRfqModal';
 import {
   Sparkles,
@@ -15,6 +18,7 @@ import clsx from 'clsx';
 
 export const AiPlannerView: React.FC = () => {
   const { language } = useI18n();
+  const { organizerEvents, selectedCommandCenterEventId } = useApp();
   const isAr = language === 'ar';
 
   const [eventType, setEventType] = useState<string>('Tech Conference');
@@ -24,27 +28,47 @@ export const AiPlannerView: React.FC = () => {
 
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [equipmentList, setEquipmentList] = useState<AILogisticsItem[]>(
-    INITIAL_AI_LOGISTICS_ITEMS['Tech Conference'] || []
+    IS_MOCK_FALLBACK ? INITIAL_AI_LOGISTICS_ITEMS['Tech Conference'] || [] : []
   );
+  const [planError, setPlanError] = useState<string | null>(null);
 
   const [rfqModalOpen, setRfqModalOpen] = useState<boolean>(false);
 
   const handleGeneratePlan = (e: React.FormEvent) => {
     e.preventDefault();
     setIsGenerating(true);
-    setTimeout(() => {
-      // Scale quantities based on attendees
-      const base = INITIAL_AI_LOGISTICS_ITEMS['Tech Conference'] || [];
-      const multiplier = Math.max(0.8, attendees / 500);
-      const scaled = base.map((item) => ({
-        ...item,
-        suggestedQty: item.unit.includes('Pax') ? attendees : Math.max(1, Math.round(item.suggestedQty * (multiplier > 1.5 ? 1.5 : 1))),
-        estimatedCostMin: Math.round(item.estimatedCostMin * multiplier),
-        estimatedCostMax: Math.round(item.estimatedCostMax * multiplier),
-      }));
-      setEquipmentList(scaled);
+    setPlanError(null);
+    if (IS_MOCK_FALLBACK) {
+      setTimeout(() => {
+        const base = INITIAL_AI_LOGISTICS_ITEMS['Tech Conference'] || [];
+        const multiplier = Math.max(0.8, attendees / 500);
+        const scaled = base.map((item) => ({
+          ...item,
+          suggestedQty: item.unit.includes('Pax') ? attendees : Math.max(1, Math.round(item.suggestedQty * (multiplier > 1.5 ? 1.5 : 1))),
+          estimatedCostMin: Math.round(item.estimatedCostMin * multiplier),
+          estimatedCostMax: Math.round(item.estimatedCostMax * multiplier),
+        }));
+        setEquipmentList(scaled);
+        setIsGenerating(false);
+      }, 600);
+      return;
+    }
+    const eventId = organizerEvents.some((event) => event.id === selectedCommandCenterEventId)
+      ? selectedCommandCenterEventId
+      : organizerEvents[0]?.id;
+    if (!eventId) {
+      setPlanError(isAr ? 'أنشئ فعالية أولاً لتوليد خطة التجهيزات.' : 'Create an event first to generate a logistics plan.');
       setIsGenerating(false);
-    }, 600);
+      return;
+    }
+    void aiService
+      .suggestLogistics(eventId, budget)
+      .then((items) => setEquipmentList(items))
+      .catch(() => {
+        setEquipmentList([]);
+        setPlanError(isAr ? 'تعذر توليد الخطة من خدمة الذكاء الاصطناعي.' : 'Could not generate the plan from the AI service.');
+      })
+      .finally(() => setIsGenerating(false));
   };
 
   const handleToggleSelectItem = (id: string) => {
@@ -173,6 +197,7 @@ export const AiPlannerView: React.FC = () => {
           </div>
         </div>
       </form>
+      {planError && <p className="text-xs font-semibold text-red-600">{planError}</p>}
 
       {/* 3. AI Generated Equipment Cards Grid (O14) */}
       <div className="space-y-4">

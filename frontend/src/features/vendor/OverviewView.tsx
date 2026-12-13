@@ -29,6 +29,7 @@ export const OverviewView: React.FC = () => {
     setSelectedVendorRfqId,
     setSelectedVendorOrderId,
     isLoading,
+    vendorDashboard,
   } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
@@ -141,7 +142,9 @@ export const OverviewView: React.FC = () => {
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
-            {isAr ? 'معدل القبول 75%' : '75% win rate'}
+            {isAr
+              ? `معدل القبول ${Math.round((vendorDashboard?.winRate ?? 0) * ((vendorDashboard?.winRate ?? 0) <= 1 ? 100 : 1))}%`
+              : `${Math.round((vendorDashboard?.winRate ?? 0) * ((vendorDashboard?.winRate ?? 0) <= 1 ? 100 : 1))}% win rate`}
           </p>
         </div>
 
@@ -208,7 +211,9 @@ export const OverviewView: React.FC = () => {
             <span className="text-xs font-bold text-slate-500">{isAr ? 'ج.م' : 'EGP'}</span>
           </div>
           <p className="mt-1 text-[11px] text-emerald-600 font-semibold">
-            {isAr ? '42 فعالية تم إنجازها' : '42 delivered projects'}
+            {isAr
+              ? `${vendorDashboard?.completedOrders ?? vendorProfile.completedOrdersCount} فعالية تم إنجازها`
+              : `${vendorDashboard?.completedOrders ?? vendorProfile.completedOrdersCount} delivered projects`}
           </p>
         </div>
       </div>
@@ -396,12 +401,14 @@ export const OverviewView: React.FC = () => {
                 <Star className="size-4 text-amber-500 fill-current" />
                 <span>{isAr ? 'سمعة الشركة لدى المنظمين' : 'Reputation & Trust Score'}</span>
               </h4>
-              <span className="text-xs font-bold text-emerald-600">99% {isAr ? 'التزام' : 'On-time'}</span>
+              <span className="text-xs font-bold text-emerald-600">
+                {vendorProfile.averageRating.toFixed(1)} {isAr ? 'تقييم' : 'rating'}
+              </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed">
               {isAr
-                ? 'تحافظ الشركة على تقييم 4.9 ومعدل تسليم في الموعد 99%، مما يمنحك أولوية الظهور في مطابقة الذكاء الاصطناعي.'
-                : 'Your 4.9 rating and 99% on-time completion gives you priority ranking in the AI matching engine.'}
+                ? `تقييم الشركة الحالي ${vendorProfile.averageRating} من ${vendorProfile.totalReviews} مراجعة.`
+                : `Current company rating is ${vendorProfile.averageRating} from ${vendorProfile.totalReviews} reviews.`}
             </p>
             <button
               onClick={() => setActiveVendorTab('reviews')}

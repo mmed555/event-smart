@@ -11,23 +11,23 @@ import {
 import clsx from 'clsx';
 
 export const BookingsListView: React.FC = () => {
-  const { tickets } = useApp();
+  const { organizerBookings, exportOrganizerBookings } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
 
-  const filteredTickets = tickets.filter((tk) => {
+  const filteredTickets = organizerBookings.filter((tk) => {
     const matchesStatus =
       statusFilter === 'All' ||
-      (statusFilter === 'Used' && tk.status === 'Used') ||
-      (statusFilter === 'Confirmed' && tk.status !== 'Used');
+      (statusFilter === 'Used' && tk.status === 'COMPLETED') ||
+      (statusFilter === 'Confirmed' && tk.status !== 'COMPLETED');
 
     const matchesSearch =
       searchQuery.trim() === '' ||
       tk.attendeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (tk.qrToken && tk.qrToken.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      String(tk.bookingId).includes(searchQuery.toLowerCase()) ||
       tk.eventTitle.toLowerCase().includes(searchQuery.toLowerCase());
 
     return matchesStatus && matchesSearch;
@@ -48,7 +48,7 @@ export const BookingsListView: React.FC = () => {
         </div>
 
         <button
-          onClick={() => alert(isAr ? 'تم تصدير سجل الحضور بصيغة CSV' : 'Exported attendance records to CSV')}
+          onClick={() => void exportOrganizerBookings()}
           className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-soft hover:bg-slate-800 transition shrink-0"
         >
           <Download className="size-4" />
@@ -104,21 +104,21 @@ export const BookingsListView: React.FC = () => {
                   <td className="p-4 text-slate-700 font-medium">{t.eventTitle}</td>
                   <td className="p-4">
                     <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#2563EB]">
-                      {t.tierName}
+                      {t.tierName || '—'}
                     </span>
                   </td>
-                  <td className="p-4 font-mono text-[11px] text-slate-600">{t.qrToken || t.id}</td>
-                  <td className="p-4 text-slate-500">{t.seat || 'General Access'}</td>
+                  <td className="p-4 font-mono text-[11px] text-slate-600">{t.bookingId}</td>
+                  <td className="p-4 text-slate-500">{t.paymentStatus}</td>
                   <td className="p-4">
                     <span
                       className={clsx(
                         'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border',
-                        t.status === 'Used'
+                        t.status === 'COMPLETED'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-slate-100 text-slate-700 border-slate-200'
                       )}
                     >
-                      {t.status === 'Used' ? (
+                      {t.status === 'COMPLETED' ? (
                         <>
                           <CheckCircle2 className="size-3" />
                           <span>{isAr ? 'حضر (Used)' : 'Admitted'}</span>
