@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../../context/AppContext';
 import { useI18n } from '../../../i18n';
 import { AILogisticsItem } from '../../../types';
@@ -17,14 +17,29 @@ export const CreateRfqModal: React.FC<CreateRfqModalProps> = ({
   initialItems = [],
   defaultCategory = 'Sound & Audio',
 }) => {
-  const { events, createOrganizerRFQ } = useApp();
+  const { events, organizerEvents, createOrganizerRFQ } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
+  const selectableEvents = organizerEvents.length > 0 ? organizerEvents : events;
 
-  const [selectedEventId, setSelectedEventId] = useState<number>(events[0]?.id || 1);
+  const defaultDeadline = () => {
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    return next.toISOString().slice(0, 10);
+  };
+
+  const [selectedEventId, setSelectedEventId] = useState<number>(selectableEvents[0]?.id || 0);
   const [category, setCategory] = useState<string>(defaultCategory);
   const [budgetMax, setBudgetMax] = useState<number>(50000);
-  const [deadline, setDeadline] = useState<string>('2026-05-01');
+  const [deadline, setDeadline] = useState<string>(defaultDeadline);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const first = selectableEvents[0];
+    if (first && !selectableEvents.some((event) => event.id === selectedEventId)) {
+      setSelectedEventId(first.id);
+    }
+  }, [isOpen, selectableEvents, selectedEventId]);
   const [items, setItems] = useState<Array<{ name: string; qty: number; unit: string; specs: string }>>(() => {
     if (initialItems.length > 0) {
       return initialItems.map((item) => ({
@@ -42,7 +57,7 @@ export const CreateRfqModal: React.FC<CreateRfqModalProps> = ({
 
   if (!isOpen) return null;
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
+  const currentEvent = selectableEvents.find((e) => e.id === selectedEventId) || selectableEvents[0];
 
   const handleAddItem = () => {
     setItems((prev) => [...prev, { name: '', qty: 1, unit: isAr ? 'وحدة' : 'Unit', specs: '' }]);
@@ -58,12 +73,12 @@ export const CreateRfqModal: React.FC<CreateRfqModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (items.length === 0 || !items[0].name.trim()) return;
+    if (!currentEvent || items.length === 0 || !items[0].name.trim()) return;
 
-    createOrganizerRFQ({
-      eventId: selectedEventId,
+    const created = await createOrganizerRFQ({
+      eventId: currentEvent.id,
       eventTitle: isAr && currentEvent.titleAr ? currentEvent.titleAr : currentEvent.title,
       eventDate: currentEvent.date,
       category,
@@ -71,10 +86,10 @@ export const CreateRfqModal: React.FC<CreateRfqModalProps> = ({
       items,
       budgetMax,
       deadline,
-      invitedVendors: ['SoundWave Egypt', 'Cairo Stage Craft', 'Acoustic Pro'],
+      invitedVendors: [],
     });
 
-    onClose();
+    if (created) onClose();
   };
 
   return (
@@ -115,7 +130,7 @@ export const CreateRfqModal: React.FC<CreateRfqModalProps> = ({
                 onChange={(e) => setSelectedEventId(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
-                {events.map((ev) => (
+                {selectableEvents.map((ev) => (
                   <option key={ev.id} value={ev.id}>
                     {isAr && ev.titleAr ? ev.titleAr : ev.title} ({ev.date})
                   </option>
