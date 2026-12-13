@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { Role, AdminUserItem } from '../../types';
 import {
@@ -8,6 +8,7 @@ import {
   Mail,
   User,
   Phone,
+  Lock,
   CheckCircle,
   Building,
   Calendar,
@@ -18,7 +19,7 @@ import clsx from 'clsx';
 interface AddUserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddUser: (userData: Omit<AdminUserItem, 'id' | 'joinedDate'>) => void;
+  onAddUser: (userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { password: string }) => void;
 }
 
 export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onAddUser }) => {
@@ -30,10 +31,36 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
   const [nameAr, setNameAr] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [active, setActive] = useState(true);
   const [avatar] = useState(
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
   );
+
+  const resetForm = () => {
+    setRole('attendee');
+    setName('');
+    setNameAr('');
+    setEmail('');
+    setPhone('');
+    setPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
+    setActive(true);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) resetForm();
+    // Reset only when the dialog closes so the next open starts empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -87,12 +114,26 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setPasswordError(
+        isAr
+          ? 'كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي حرفاً ورقماً'
+          : 'Password must be at least 8 characters and include a letter and a number'
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      setPasswordError(isAr ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match');
+      return;
+    }
+    setPasswordError('');
 
     onAddUser({
       name: name.trim(),
       nameAr: nameAr.trim() || name.trim(),
       email: email.trim().toLowerCase(),
-      phone: phone.trim() || '+20 100 000 0000',
+      phone: phone.trim() || undefined,
+      password,
       avatar,
       role,
       active,
@@ -113,6 +154,7 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
       ],
     });
 
+    resetForm();
     onClose();
   };
 
@@ -137,7 +179,7 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition"
           >
             <X className="size-5" />
@@ -260,6 +302,48 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">
+                {isAr ? 'كلمة المرور *' : 'Password *'}
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isAr ? '8 أحرف على الأقل مع رقم' : 'At least 8 chars with a number'}
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 ps-9 pe-3 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">
+                {isAr ? 'تأكيد كلمة المرور *' : 'Confirm Password *'}
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={isAr ? 'أعد إدخال كلمة المرور' : 'Re-enter password'}
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 ps-9 pe-3 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition"
+                />
+              </div>
+            </div>
+          </div>
+          {passwordError && (
+            <p className="text-[11px] font-semibold text-red-600">{passwordError}</p>
+          )}
+
           {/* Status Toggle */}
           <div className="pt-2">
             <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
@@ -290,7 +374,7 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onA
           <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
             >
               {isAr ? 'إلغاء' : 'Cancel'}

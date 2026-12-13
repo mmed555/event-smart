@@ -311,6 +311,7 @@ export const adminService = {
     email: string;
     phone?: string;
     role: Role;
+    password: string;
   }): Promise<AdminUserItem> {
     try {
       const response = await apiClient.post<ApiResponse<AdminUserRow>>('/admin/users', {
@@ -318,6 +319,7 @@ export const adminService = {
         email: input.email,
         ...(input.phone ? { phone: input.phone } : {}),
         role: ROLE_TO_API[input.role],
+        password: input.password,
       });
       if (response.data.success && response.data.data) {
         return mapAdminUser(response.data.data);

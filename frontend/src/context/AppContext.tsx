@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   EventItem,
@@ -186,7 +186,10 @@ interface AppContextType {
   adminBroadcasts: AdminBroadcastItem[];
   adminMetrics: AdminSystemHealthMetrics;
   adminSettings: AdminSystemSettings;
-  addAdminUser: (userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string }) => void;
+  addAdminUser: (
+    userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string; password: string }
+  ) => void;
+  refreshAdminUsers: () => Promise<void>;
   toggleUserStatus: (userId: string, reason?: string) => void;
   reviewKyc: (kycId: string, status: 'VERIFIED' | 'REJECTED' | 'REVISION_REQUESTED', notes?: string) => void;
   moderateEvent: (eventId: number, status: 'Approved' | 'Rejected' | 'Cancelled', notes?: string) => void;
@@ -776,24 +779,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [adminMetrics] = useState<AdminSystemHealthMetrics>(INITIAL_ADMIN_SYSTEM_METRICS);
   const [adminSettings, setAdminSettings] = useState<AdminSystemSettings>(INITIAL_ADMIN_SETTINGS);
 
-  const refreshAdminPortal = async () => {
+  const refreshAdminUsers = useCallback(async () => {
     try {
-      const [users, kyc, eventsQueue] = await Promise.all([
-        adminService.listUsers(),
-        adminService.listKycQueue(),
-        adminService.listModerationEvents(),
-      ]);
+      const users = await adminService.listUsers();
       setAdminUsers(users);
-      setAdminKycQueue(kyc);
-      setAdminEventsQueue(eventsQueue);
     } catch (error) {
       if (IS_MOCK_FALLBACK) {
         setAdminUsers(INITIAL_ADMIN_USERS);
-        setAdminKycQueue(INITIAL_VENDOR_KYC);
-        setAdminEventsQueue(INITIAL_MODERATION_EVENTS);
         return;
       }
-      showToast(getAdminApiErrorMessage(error, 'Failed to load admin portal data'), 'err');
+      showToast(getAdminApiErrorMessage(error, 'Failed to load users'), 'err');
+    }
+  }, []);
+
+  const refreshAdminPortal = async () => {
+    await refreshAdminUsers();
+    try {
+      const kyc = await adminService.listKycQueue();
+      setAdminKycQueue(kyc);
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        setAdminKycQueue(INITIAL_VENDOR_KYC);
+      } else {
+        showToast(getAdminApiErrorMessage(error, 'Failed to load KYC queue'), 'err');
+      }
+    }
+    try {
+      const eventsQueue = await adminService.listModerationEvents();
+      setAdminEventsQueue(eventsQueue);
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        setAdminEventsQueue(INITIAL_MODERATION_EVENTS);
+      } else {
+        showToast(getAdminApiErrorMessage(error, 'Failed to load moderation queue'), 'err');
+      }
     }
   };
 
@@ -835,7 +854,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const addAdminUser = (userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string }) => {
+  const addAdminUser = (
+    userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string; password: string }
+  ) => {
     void (async () => {
       try {
         const created = await adminService.createUser({
@@ -843,8 +864,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           email: userData.email,
           phone: userData.phone,
           role: userData.role,
+          password: userData.password,
         });
-        setAdminUsers((prev) => [{ ...created, ...userData, id: created.id, joinedDate: created.joinedDate }, ...prev]);
+        if (!userData.active) {
+          await adminService.setUserStatus(created.id, 'SUSPENDED', 'Created as suspended by Super Admin');
+        }
+        await refreshAdminUsers();
         showToast(`User ${created.name} created successfully`, 'ok');
       } catch (error) {
         showToast(getAdminApiErrorMessage(error, 'Failed to create user'), 'err');
@@ -1622,6 +1647,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         adminMetrics,
         adminSettings,
         addAdminUser,
+        refreshAdminUsers,
         toggleUserStatus,
         reviewKyc,
         moderateEvent,
