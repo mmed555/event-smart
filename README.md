@@ -540,9 +540,9 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-*AI service runs on: `http://localhost:8000` (Internal Docs: `/docs`)*
+*AI service runs on: `http://localhost:8000` (Internal base: `/internal/v1`, docs: `/docs`). This FastAPI process is the runtime AI server. `npm run ai:stub` in `backend/` is test-only.*
 
 ### 4. Frontend Application Setup (`frontend/`)
 ```bash
@@ -552,6 +552,19 @@ cp .env.example .env
 npm run dev
 ```
 *Frontend runs on: `http://localhost:5173`*
+
+Set `frontend/.env` `VITE_ENABLE_MOCK_FALLBACK=false` for local integration against the backend.
+
+### 5. Multi-service smoke
+
+With MySQL, the backend, FastAPI, and the frontend running:
+
+1. Confirm `GET http://localhost:5000/api/v1/health` and `GET http://localhost:8000/internal/v1/health`.
+2. Sign in at `http://localhost:5173` as attendee, organizer, vendor, and admin.
+3. Open discovery, the organizer dashboard, the vendor dashboard, and admin analytics.
+4. Send a guest or signed-in assistant message and confirm the reply comes through the backend.
+
+The checklist and the 2026-12-13 recorded run are in [`docs/INTEGRATION-SMOKE.md`](./docs/INTEGRATION-SMOKE.md).
 
 ---
 

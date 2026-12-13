@@ -3,7 +3,7 @@
   "info": {
     "title": "SmartEvent Backend API",
     "version": "1.0.0",
-    "description": "REST API for the SmartEvent platform (Event Management, Ticketing, QR Check-in, B2B Vendor Marketplace, Notifications, Analytics, and AI Assistant).\n\n### Unified Response Envelope\nAll JSON responses use `{ success: true, data, meta? }` on success or `{ success: false, error: { code, message, details?, requestId }, requestId }` on failure.\n\n### Real-Time Socket.IO Events\n- Connect to the HTTP server at path `/realtime` (documented) **or** `/socket.io` (Socket.IO default used by the web client) with `auth: { token: '<JWT>' }` (requires `ACTIVE` user).\n- Automatically joins room `user:<id>` for real-time `notification` events (`{ id?, type, title, message, actionUrl, createdAt }`).\n- Organizers/Admins may emit `join_event` or frontend alias `join_gate_room` (`{ eventId }`, ack `{ success, error? }`) to join room `event:<id>`. Leave via `leave_event` / `leave_gate_room`.\n- Live `attendance_update` payload: `{ eventId, checkedInCount, admittedCount, totalCapacity, ticketId?, attendeeName?, timestamp }` (`admittedCount` mirrors `checkedInCount` for the web client).\n\n### Internal AI Microservice Contract\nSee `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI/stub contract."
+    "description": "REST API for the SmartEvent platform (Event Management, Ticketing, QR Check-in, B2B Vendor Marketplace, Notifications, Analytics, and AI Assistant).\n\n### Unified Response Envelope\nAll JSON responses use `{ success: true, data, meta? }` on success or `{ success: false, error: { code, message, details?, requestId }, requestId }` on failure.\n\n### Real-Time Socket.IO Events\n- Connect to the HTTP server at path `/realtime` (documented) **or** `/socket.io` (Socket.IO default used by the web client) with `auth: { token: '<JWT>' }` (requires `ACTIVE` user).\n- Automatically joins room `user:<id>` for real-time `notification` events (`{ id?, type, title, message, actionUrl, createdAt }`).\n- Organizers/Admins may emit `join_event` or frontend alias `join_gate_room` (`{ eventId }`, ack `{ success, error? }`) to join room `event:<id>`. Leave via `leave_event` / `leave_gate_room`.\n- Live `attendance_update` payload: `{ eventId, checkedInCount, admittedCount, totalCapacity, ticketId?, attendeeName?, timestamp }` (`admittedCount` mirrors `checkedInCount` for the web client).\n\n### Internal AI Microservice Contract\nSee `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI contract. The runtime AI server is FastAPI; the Node stub is test-only."
   },
   "servers": [
     {
@@ -8285,18 +8285,16 @@
         "tags": [
           "AI"
         ],
-        "summary": "Conversational event discovery assistant (AI + fallback)",
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-auth": "bearer",
+        "summary": "Conversational assistant (public guest = ATTENDEE; JWT optional for role-scoped mode)",
+        "security": [],
+        "x-auth": "optional",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "x-rate-limit": {
           "max": 20,
           "windowMs": 60000,
@@ -8342,6 +8340,37 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "ar",
+                      "en"
+                    ]
+                  },
+                  "currentSlots": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "type": "string"
+                      },
+                      "city": {
+                        "type": "string"
+                      },
+                      "budgetMax": {
+                        "type": "number"
+                      },
+                      "dateRange": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "role": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -8368,9 +8397,11 @@
         "x-auth": "bearer",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "parameters": [
           {
             "name": "page",
@@ -8435,9 +8466,11 @@
         "x-auth": "bearer",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "parameters": [
           {
             "name": "id",
@@ -8487,9 +8520,11 @@
         "x-auth": "bearer",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "parameters": [
           {
             "name": "id",
@@ -8541,9 +8576,11 @@
         "x-auth": "bearer",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "parameters": [
           {
             "name": "id",
@@ -8595,9 +8632,11 @@
         "x-auth": "bearer",
         "x-roles": [
           "ATTENDEE",
+          "ORGANIZER",
+          "VENDOR",
           "ADMIN"
         ],
-        "x-permission": "bookings.create",
+        "x-permission": "ai.chat",
         "parameters": [
           {
             "name": "limit",

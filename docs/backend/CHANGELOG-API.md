@@ -5,6 +5,12 @@ Baseline snapshot: tag `api-v1.0` (`83f2185`), saved at `docs/backend/openapi.ba
 
 ---
 
+## 2026-12-13 — OpenAPI snapshot sync for public AI chat
+
+No runtime change. Regenerated `docs/backend/openapi.json` from `backend/src/docs/openapi.ts` so `POST /api/v1/ai/chat` documents optional JWT, roles `ATTENDEE|ORGANIZER|VENDOR|ADMIN`, permission `ai.chat`, and body fields `language`, `currentSlots`, and ignored `role`.
+
+---
+
 ## 2026-12-09 — Socket.IO gate client aliases (PR-C)
 
 Additive realtime compatibility for `frontend/src/services/socketService.ts`:

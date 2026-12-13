@@ -99,6 +99,8 @@
 
 39 user stories covering all four actors. Full details with acceptance criteria in [`assets/phase1-analysis/phase1.md`](../assets/phase1-analysis/phase1.md) §2.
 
+Local integration runs the React app against `/api/v1` with mock fallback disabled. Conversational assistance is advisory: the browser calls the backend, and the backend calls FastAPI. Role portals for organizer, vendor, and admin read live API data for their operational screens. Platform admin settings have no persistence endpoint and stay in the browser session.
+
 ---
 
 ## 5. UI Screen Inventory

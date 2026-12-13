@@ -73,6 +73,7 @@ event-smart/
 | [`docs/AI_ROADMAP.md`](./AI_ROADMAP.md) | Comprehensive engineering guide & implementation roadmap for the AI Microservice |
 | [`docs/FE-BE-AI-COMPATIBILITY.md`](./FE-BE-AI-COMPATIBILITY.md) | Frontend ↔ Backend ↔ AI service contract gaps, ownership, and change checklists |
 | [`docs/INTEGRATION-PLAN.md`](./INTEGRATION-PLAN.md) | Detailed multi-PR execution plan: FE-led API, FastAPI AI, role-scoped assistant |
+| [`docs/INTEGRATION-SMOKE.md`](./INTEGRATION-SMOKE.md) | Multi-service smoke checklist and recorded local integration run |
 | [`GLOSSARY.md`](../GLOSSARY.md) | Canonical domain vocabulary — the single source of naming truth |
 | [`docs/adr/`](./adr/) | Architecture Decision Records for significant, hard-to-reverse technical choices |
 | [`docs/backend/`](./backend/) | Backend OpenAPI, AI contract, traceability, demo scripts, defense notes, and verification evidence |
