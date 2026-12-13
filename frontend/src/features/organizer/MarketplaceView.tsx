@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { useI18n } from '../../i18n';
 import { CreateRfqModal } from './modals/CreateRfqModal';
 import {
@@ -13,13 +15,14 @@ import {
 
 export const MarketplaceView: React.FC = () => {
   const { language } = useI18n();
+  const { organizerMarketplaceVendors } = useApp();
   const isAr = language === 'ar';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [rfqModalOpen, setRfqModalOpen] = useState<boolean>(false);
 
-  const vendors = [
+  const mockVendors = [
     {
       id: 'ven-1',
       name: 'SoundWave Egypt',
@@ -98,13 +101,15 @@ export const MarketplaceView: React.FC = () => {
     },
   ];
 
-  const categories = [
-    'All',
-    'Sound & Audio',
-    'Stage & Lighting',
-    'Visual & LED Screens',
-    'Badges & Gate Registration',
-  ];
+  const vendors = IS_MOCK_FALLBACK ? mockVendors : organizerMarketplaceVendors;
+
+  const categories = useMemo(() => {
+    if (IS_MOCK_FALLBACK) {
+      return ['All', 'Sound & Audio', 'Stage & Lighting', 'Visual & LED Screens', 'Badges & Gate Registration'];
+    }
+    const live = Array.from(new Set(vendors.map((vendor) => vendor.category).filter(Boolean)));
+    return ['All', ...live];
+  }, [vendors]);
 
   const filteredVendors = vendors.filter((v) => {
     const matchesCat = selectedCategory === 'All' || v.category === selectedCategory;
@@ -173,6 +178,13 @@ export const MarketplaceView: React.FC = () => {
 
       {/* 3. Vendors Cards Grid (O15 & O16) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredVendors.length === 0 && (
+          <div className="md:col-span-2 lg:col-span-3 rounded-3xl border border-dashed border-slate-300 p-12 text-center bg-white">
+            <p className="text-sm font-bold text-slate-700">
+              {isAr ? 'لا توجد شركات تنفيذ موثقة حالياً' : 'No verified execution companies yet'}
+            </p>
+          </div>
+        )}
         {filteredVendors.map((vendor) => (
           <div
             key={vendor.id}
@@ -183,10 +195,12 @@ export const MarketplaceView: React.FC = () => {
               <div className="relative h-32 bg-slate-100">
                 <img src={vendor.cover} alt={vendor.name} className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent" />
-                <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-indigo-600/90 backdrop-blur-xs px-2.5 py-1 text-[10px] font-bold text-white font-mono">
-                  <Sparkles className="size-3" />
-                  <span>{vendor.aiMatchScore}% Match</span>
-                </span>
+                {vendor.aiMatchScore > 0 && (
+                  <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-indigo-600/90 backdrop-blur-xs px-2.5 py-1 text-[10px] font-bold text-white font-mono">
+                    <Sparkles className="size-3" />
+                    <span>{vendor.aiMatchScore}% Match</span>
+                  </span>
+                )}
               </div>
 
               <div className="p-5 pt-0 relative space-y-3">

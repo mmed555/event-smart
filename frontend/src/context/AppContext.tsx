@@ -41,6 +41,11 @@ import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService, getEventsApiErrorMessage } from '../services/eventsService';
 import { adminService, getAdminApiErrorMessage } from '../services/adminService';
 import { vendorService, getVendorApiErrorMessage } from '../services/vendorService';
+import {
+  organizerMarketplaceService,
+  getOrganizerMarketplaceErrorMessage,
+  type OrganizerMarketplaceVendor,
+} from '../services/organizerMarketplaceService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
 import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
@@ -244,10 +249,11 @@ interface AppContextType {
     code: string
   ) => Promise<{ status: 'ADMIT' | 'DUPLICATE' | 'INVALID'; reason?: string; ticket?: DigitalTicket }>;
   organizerRfqs: OrganizerRFQPayload[];
-  createOrganizerRFQ: (rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>) => string;
+  createOrganizerRFQ: (rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>) => Promise<boolean>;
   organizerQuotes: Record<string, OrganizerQuotationComparison[]>;
-  awardQuotationContract: (rfqId: string, quoteId: string) => void;
+  awardQuotationContract: (rfqId: string, quoteId: string) => Promise<boolean>;
   organizerOrders: OrganizerServiceOrder[];
+  organizerMarketplaceVendors: OrganizerMarketplaceVendor[];
   toggleOrganizerOrderMilestone: (orderId: string, milestoneId: string) => void;
   confirmOrderDeliverables: (orderId: string) => void;
   submitOrganizerVendorReview: (orderId: string, vendorId: string, rating: number, review: string) => void;
@@ -724,9 +730,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [organizerEvents, setOrganizerEvents] = useState<EventItem[]>(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
   const [gateScans, setGateScans] = useState<GateScanRecord[]>(INITIAL_GATE_SCANS);
   const [gateOpen, setGateOpen] = useState<boolean>(true);
-  const [organizerRfqs, setOrganizerRfqs] = useState<OrganizerRFQPayload[]>(INITIAL_ORGANIZER_RFQS);
-  const [organizerQuotes, setOrganizerQuotes] = useState<Record<string, OrganizerQuotationComparison[]>>(INITIAL_QUOTATIONS_COMPARISON);
-  const [organizerOrders, setOrganizerOrders] = useState<OrganizerServiceOrder[]>(INITIAL_ORGANIZER_ORDERS);
+  const [organizerRfqs, setOrganizerRfqs] = useState<OrganizerRFQPayload[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ORGANIZER_RFQS : []
+  );
+  const [organizerQuotes, setOrganizerQuotes] = useState<Record<string, OrganizerQuotationComparison[]>>(
+    IS_MOCK_FALLBACK ? INITIAL_QUOTATIONS_COMPARISON : {}
+  );
+  const [organizerOrders, setOrganizerOrders] = useState<OrganizerServiceOrder[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ORGANIZER_ORDERS : []
+  );
+  const [organizerMarketplaceVendors, setOrganizerMarketplaceVendors] = useState<OrganizerMarketplaceVendor[]>([]);
   const [selectedCommandCenterEventId, setSelectedCommandCenterEventId] = useState<number>(1);
 
   const refreshOrganizerEvents = async () => {
@@ -751,6 +764,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const refreshOrganizerMarketplace = useCallback(async () => {
+    if (!currentUser || currentUser.role !== 'organizer' || IS_MOCK_FALLBACK) return;
+    try {
+      const rfqs = await organizerMarketplaceService.listRfqs();
+      setOrganizerRfqs(rfqs);
+      try {
+        setOrganizerQuotes(await organizerMarketplaceService.listQuotesForRfqs(rfqs));
+      } catch (error) {
+        showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to load quotations'), 'err');
+      }
+    } catch (error) {
+      showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to load RFQs'), 'err');
+    }
+    try {
+      setOrganizerOrders(await organizerMarketplaceService.listOrders());
+    } catch (error) {
+      showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to load service orders'), 'err');
+    }
+    try {
+      setOrganizerMarketplaceVendors(await organizerMarketplaceService.listMarketplaceVendors());
+    } catch (error) {
+      showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to load marketplace vendors'), 'err');
+    }
+  }, [currentUser]);
+
   // Keep organizer profile + portfolio in sync with the live session.
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'organizer') return;
@@ -763,6 +801,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       avatar: currentUser.avatar || prev.avatar,
     }));
     void refreshOrganizerEvents();
+    void refreshOrganizerMarketplace();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on auth identity only
   }, [currentUser?.id, currentUser?.role]);
 
@@ -1481,7 +1520,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const createOrganizerRFQ = (rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>): string => {
+  const createOrganizerRFQ = async (
+    rfqData: Omit<OrganizerRFQPayload, 'id' | 'rfqCode' | 'createdAt' | 'quotationsReceivedCount' | 'status'>
+  ): Promise<boolean> => {
+    if (!IS_MOCK_FALLBACK) {
+      if (!getAccessToken()) {
+        showToast('يلزم تسجيل الدخول كمنظم لطرح طلب عرض سعر.', 'err');
+        go('auth');
+        return false;
+      }
+      const event =
+        organizerEvents.find((item) => item.id === rfqData.eventId) ||
+        events.find((item) => item.id === rfqData.eventId);
+      if (!event) {
+        showToast('اختر فعالية يملكها المنظم قبل طرح الطلب.', 'err');
+        return false;
+      }
+      try {
+        await organizerMarketplaceService.createRfq(rfqData, event);
+        await refreshOrganizerMarketplace();
+        showToast('تم نشر طلب الـ RFQ بنجاح وإخطار الموردين المؤهلين!', 'ok');
+        return true;
+      } catch (error) {
+        showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to create RFQ'), 'err');
+        return false;
+      }
+    }
+
     const newId = `rfq-${Date.now()}`;
     const newCode = `RFQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const newRfq: OrganizerRFQPayload = {
@@ -1528,10 +1593,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVendorRfqs((prev) => [vendorOpportunity, ...prev]);
 
     showToast(`تم نشر طلب الـ RFQ بنجاح برقم ${newCode} وإخطار الموردين المؤهلين!`, 'ok');
-    return newId;
+    return true;
   };
 
-  const awardQuotationContract = (rfqId: string, quoteId: string) => {
+  const awardQuotationContract = async (rfqId: string, quoteId: string): Promise<boolean> => {
+    if (!IS_MOCK_FALLBACK) {
+      try {
+        await organizerMarketplaceService.awardQuotation(rfqId, quoteId);
+        await refreshOrganizerMarketplace();
+        showToast('تهانينا! تمت ترسية العقد وإصدار أمر التنفيذ.', 'ok');
+        return true;
+      } catch (error) {
+        showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to award quotation'), 'err');
+        return false;
+      }
+    }
+
     // 1. Update quotation status to ACCEPTED
     let selectedQuote: OrganizerQuotationComparison | undefined;
     setOrganizerQuotes((prev) => {
@@ -1618,6 +1695,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVendorOrders((prev) => [newVendorOrder, ...prev]);
 
     showToast(`تهانينا! تمت ترسية العقد بنجاح برقم ${newOrderCode} وإصدار أمر التنفيذ.`, 'ok');
+    return true;
   };
 
   const toggleOrganizerOrderMilestone = (orderId: string, milestoneId: string) => {
@@ -1641,6 +1719,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const confirmOrderDeliverables = (orderId: string) => {
+    if (!IS_MOCK_FALLBACK) {
+      const order = organizerOrders.find((item) => item.id === orderId);
+      if (!order) return;
+      if (order.status !== 'COMPLETED') {
+        showToast('يكتمل أمر التنفيذ بعد تسليم شركة التنفيذ، ثم يمكن اعتماد الاستلام.', 'info');
+        return;
+      }
+      setOrganizerOrders((prev) =>
+        prev.map((item) => (item.id === orderId ? { ...item, deliverablesAccepted: true } : item))
+      );
+      showToast('تم تأكيد استلام كافة التجهيزات وإغلاق أمر التنفيذ بنجاح!', 'ok');
+      return;
+    }
     setOrganizerOrders((prev) =>
       prev.map((o) =>
         o.id === orderId
@@ -1656,7 +1747,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('تم تأكيد استلام كافة التجهيزات وإغلاق أمر التنفيذ بنجاح!', 'ok');
   };
 
-  const submitOrganizerVendorReview = (orderId: string, _vendorId: string, rating: number, review: string) => {
+  const submitOrganizerVendorReview = (orderId: string, vendorId: string, rating: number, review: string) => {
+    if (!IS_MOCK_FALLBACK) {
+      const order = organizerOrders.find((item) => item.id === orderId);
+      void (async () => {
+        try {
+          await organizerMarketplaceService.submitVendorReview(
+            orderId,
+            vendorId,
+            order?.vendorName || '',
+            rating,
+            review
+          );
+          setOrganizerOrders((prev) =>
+            prev.map((item) => (item.id === orderId ? { ...item, reviewed: true, deliverablesAccepted: true } : item))
+          );
+          showToast('شكراً لك! تم نشر تقييمك لشركة التنفيذ بنجاح.', 'ok');
+        } catch (error) {
+          showToast(getOrganizerMarketplaceErrorMessage(error, 'Failed to submit vendor review'), 'err');
+        }
+      })();
+      return;
+    }
     setOrganizerOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, reviewed: true } : o))
     );
@@ -1915,6 +2027,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         organizerQuotes,
         awardQuotationContract,
         organizerOrders,
+        organizerMarketplaceVendors,
         toggleOrganizerOrderMilestone,
         confirmOrderDeliverables,
         submitOrganizerVendorReview,

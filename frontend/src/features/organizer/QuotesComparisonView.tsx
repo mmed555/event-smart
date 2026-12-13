@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { OrganizerQuotationComparison } from '../../types';
@@ -21,8 +21,14 @@ export const QuotesComparisonView: React.FC = () => {
   const { language } = useI18n();
   const isAr = language === 'ar';
 
-  const defaultRfqId = organizerRfqs[0]?.id || 'rfq-201';
+  const defaultRfqId = organizerRfqs[0]?.id || '';
   const [selectedRfqId, setSelectedRfqId] = useState<string>(defaultRfqId);
+
+  useEffect(() => {
+    if (!organizerRfqs.some((rfq) => rfq.id === selectedRfqId)) {
+      setSelectedRfqId(organizerRfqs[0]?.id || '');
+    }
+  }, [organizerRfqs, selectedRfqId]);
 
   const [awardModalOpen, setAwardModalOpen] = useState<boolean>(false);
   const [selectedQuoteForAward, setSelectedQuoteForAward] = useState<OrganizerQuotationComparison | null>(null);
@@ -35,10 +41,10 @@ export const QuotesComparisonView: React.FC = () => {
     setAwardModalOpen(true);
   };
 
-  const handleConfirmAward = () => {
+  const handleConfirmAward = async () => {
     if (currentRfq && selectedQuoteForAward) {
-      awardQuotationContract(currentRfq.id, selectedQuoteForAward.id);
-      setActiveOrganizerTab('orders');
+      const awarded = await awardQuotationContract(currentRfq.id, selectedQuoteForAward.id);
+      if (awarded) setActiveOrganizerTab('orders');
     }
   };
 
@@ -133,10 +139,12 @@ export const QuotesComparisonView: React.FC = () => {
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700 font-mono">
-                    <Sparkles className="size-3" />
-                    <span>{quote.aiMatchScore}%</span>
-                  </span>
+                  {quote.aiMatchScore > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700 font-mono">
+                      <Sparkles className="size-3" />
+                      <span>{quote.aiMatchScore}%</span>
+                    </span>
+                  )}
                 </div>
 
                 {/* Proposed Price Highlight */}
@@ -195,7 +203,7 @@ export const QuotesComparisonView: React.FC = () => {
                     <CheckCircle2 className="size-4" />
                     <span>{isAr ? 'تمت ترسية العقد على هذا المورد' : 'Contract Awarded & Active'}</span>
                   </div>
-                ) : (
+                ) : quote.status === 'PENDING' && currentRfq?.status !== 'AWARDED' ? (
                   <button
                     onClick={() => handleOpenAwardModal(quote)}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] py-2.5 text-xs font-bold text-white shadow-soft hover:bg-blue-700 transition"
@@ -203,6 +211,10 @@ export const QuotesComparisonView: React.FC = () => {
                     <Award className="size-4" />
                     <span>{isAr ? 'ترسية العقد وإصدار أمر التنفيذ' : 'Award Contract & Issue Order'}</span>
                   </button>
+                ) : (
+                  <div className="w-full rounded-xl bg-slate-100 py-2.5 text-center text-xs font-bold text-slate-500">
+                    {quote.status}
+                  </div>
                 )}
               </div>
             </div>
