@@ -14,7 +14,7 @@ import {
 import clsx from 'clsx';
 
 export const VendorKycView: React.FC = () => {
-  const { vendorProfile, isLoading } = useApp();
+  const { vendorProfile, openVendorKycDocument, isLoading } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
 
@@ -144,7 +144,7 @@ export const VendorKycView: React.FC = () => {
               <span>{isAr ? 'مستند مشفر ومحمي' : 'Encrypted Vault'}</span>
             </span>
             <button
-              onClick={() => alert(isAr ? 'معاينة مستند السجل التجاري الرسمي' : 'Viewing certified CR file')}
+              onClick={() => void openVendorKycDocument('commercial-register')}
               className="text-xs font-bold text-[#2563EB] hover:text-blue-700 flex items-center gap-1"
             >
               <span>{isAr ? 'معاينة المستند' : 'View File'}</span>
@@ -196,7 +196,7 @@ export const VendorKycView: React.FC = () => {
               <span>{isAr ? 'مستند مشفر ومحمي' : 'Encrypted Vault'}</span>
             </span>
             <button
-              onClick={() => alert(isAr ? 'معاينة مستند البطاقة الضريبية' : 'Viewing Tax Card file')}
+              onClick={() => void openVendorKycDocument('tax-card')}
               className="text-xs font-bold text-[#2563EB] hover:text-blue-700 flex items-center gap-1"
             >
               <span>{isAr ? 'معاينة المستند' : 'View File'}</span>

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { useI18n } from '../../i18n';
 import { VendorKycSkeleton } from '../../components/ui/skeleton';
 import {
@@ -15,12 +16,16 @@ import {
 import clsx from 'clsx';
 
 export const VendorOnboardingGate: React.FC = () => {
-  const { vendorProfile, updateVendorProfile, setVendorKycStatus, isLoading } = useApp();
+  const { vendorProfile, updateVendorProfile, setVendorKycStatus, submitVendorKyc, isLoading } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
 
   const [crFile, setCrFile] = useState<string | null>(null);
   const [taxFile, setTaxFile] = useState<string | null>(null);
+  const [crUpload, setCrUpload] = useState<File | null>(null);
+  const [taxUpload, setTaxUpload] = useState<File | null>(null);
+  const crInputRef = useRef<HTMLInputElement>(null);
+  const taxInputRef = useRef<HTMLInputElement>(null);
   const [crNumber, setCrNumber] = useState(vendorProfile.crNumber || '');
   const [taxNumber, setTaxNumber] = useState(vendorProfile.taxNumber || '');
 
@@ -33,9 +38,14 @@ export const VendorOnboardingGate: React.FC = () => {
     updateVendorProfile({
       crNumber,
       taxNumber,
-      kycStatus: 'PENDING',
-      kycSubmittedAt: new Date().toISOString(),
     });
+    if (!crUpload || !taxUpload) {
+      if (IS_MOCK_FALLBACK) {
+        void submitVendorKyc(new File(['cr'], 'cr.pdf', { type: 'application/pdf' }), new File(['tax'], 'tax.pdf', { type: 'application/pdf' }));
+      }
+      return;
+    }
+    void submitVendorKyc(crUpload, taxUpload).catch(() => undefined);
   };
 
   const handleSimulateApproval = () => {
@@ -206,9 +216,20 @@ export const VendorOnboardingGate: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mt-1 mb-3">
                   {isAr ? 'PDF أو JPG بحجم أقصى 10MB' : 'PDF or JPG up to 10MB'}
                 </p>
+                <input
+                  ref={crInputRef}
+                  type="file"
+                  accept="application/pdf,image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] || null;
+                    setCrUpload(file);
+                    setCrFile(file?.name || null);
+                  }}
+                />
                 <button
                   type="button"
-                  onClick={() => setCrFile('cr_document_certified.pdf')}
+                  onClick={() => crInputRef.current?.click()}
                   className={clsx(
                     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
                     crFile
@@ -232,9 +253,20 @@ export const VendorOnboardingGate: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mt-1 mb-3">
                   {isAr ? 'PDF أو JPG بحجم أقصى 10MB' : 'PDF or JPG up to 10MB'}
                 </p>
+                <input
+                  ref={taxInputRef}
+                  type="file"
+                  accept="application/pdf,image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] || null;
+                    setTaxUpload(file);
+                    setTaxFile(file?.name || null);
+                  }}
+                />
                 <button
                   type="button"
-                  onClick={() => setTaxFile('tax_card_certified.pdf')}
+                  onClick={() => taxInputRef.current?.click()}
                   className={clsx(
                     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
                     taxFile
