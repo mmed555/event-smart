@@ -39,6 +39,7 @@ import {
 } from '../types';
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService, getEventsApiErrorMessage } from '../services/eventsService';
+import { adminService, getAdminApiErrorMessage } from '../services/adminService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
 import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
@@ -760,14 +761,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [location.pathname, location.search]);
 
-  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>(INITIAL_ADMIN_USERS);
-  const [adminKycQueue, setAdminKycQueue] = useState<VendorKYCItem[]>(INITIAL_VENDOR_KYC);
-  const [adminEventsQueue, setAdminEventsQueue] = useState<AdminModerationEvent[]>(INITIAL_MODERATION_EVENTS);
+  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ADMIN_USERS : []
+  );
+  const [adminKycQueue, setAdminKycQueue] = useState<VendorKYCItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_VENDOR_KYC : []
+  );
+  const [adminEventsQueue, setAdminEventsQueue] = useState<AdminModerationEvent[]>(
+    IS_MOCK_FALLBACK ? INITIAL_MODERATION_EVENTS : []
+  );
   const [adminCategories, setAdminCategories] = useState<AdminCategoryItem[]>(INITIAL_ADMIN_CATEGORIES);
   const [adminDisputes, setAdminDisputes] = useState<AdminDisputeItem[]>(INITIAL_ADMIN_DISPUTES);
   const [adminBroadcasts, setAdminBroadcasts] = useState<AdminBroadcastItem[]>(INITIAL_ADMIN_BROADCASTS);
   const [adminMetrics] = useState<AdminSystemHealthMetrics>(INITIAL_ADMIN_SYSTEM_METRICS);
   const [adminSettings, setAdminSettings] = useState<AdminSystemSettings>(INITIAL_ADMIN_SETTINGS);
+
+  const refreshAdminPortal = async () => {
+    try {
+      const [users, kyc, eventsQueue] = await Promise.all([
+        adminService.listUsers(),
+        adminService.listKycQueue(),
+        adminService.listModerationEvents(),
+      ]);
+      setAdminUsers(users);
+      setAdminKycQueue(kyc);
+      setAdminEventsQueue(eventsQueue);
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) {
+        setAdminUsers(INITIAL_ADMIN_USERS);
+        setAdminKycQueue(INITIAL_VENDOR_KYC);
+        setAdminEventsQueue(INITIAL_MODERATION_EVENTS);
+        return;
+      }
+      showToast(getAdminApiErrorMessage(error, 'Failed to load admin portal data'), 'err');
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'admin') return;
+    void refreshAdminPortal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on admin identity only
+  }, [currentUser?.id, currentUser?.role]);
+
+  useEffect(() => {
+    if (!selectedAdminEventId || currentUser?.role !== 'admin') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const detail = await adminService.getModerationEvent(selectedAdminEventId);
+        if (!cancelled && detail) {
+          setAdminEventsQueue((prev) =>
+            prev.map((ev) => (ev.id === detail.id ? { ...ev, ...detail } : ev))
+          );
+        }
+      } catch {
+        // Keep list row if detail fetch fails.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAdminEventId, currentUser?.role]);
 
   const setActiveAdminTab = (tab: AdminTab, params?: Record<string, unknown>) => {
     setActiveAdminTabState(tab);
@@ -782,56 +836,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addAdminUser = (userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string }) => {
-    const newId = userData.id || `USR-${Math.floor(100 + Math.random() * 900)}`;
-    const today = new Date().toISOString().slice(0, 10);
-    const initialLog: import('../types').AdminAuditLogEntry = {
-      id: `LOG-${Date.now()}`,
-      action: 'Account Created',
-      actionAr: 'إنشاء الحساب وتعيين الدور',
-      timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      details: `Account registered with role: ${userData.role}`,
-      detailsAr: `تم إنشاء الحساب وتعيين الدور: ${userData.role}`,
-      actor: 'Super Admin',
-    };
-    const newUser: AdminUserItem = {
-      ...userData,
-      id: newId,
-      joinedDate: today,
-      auditLog: userData.auditLog || [initialLog],
-    };
-    setAdminUsers((prev) => [newUser, ...prev]);
-    showToast(`User ${newUser.name} created successfully`, 'ok');
+    void (async () => {
+      try {
+        const created = await adminService.createUser({
+          name: userData.name,
+          email: userData.email,
+          phone: userData.phone,
+          role: userData.role,
+        });
+        setAdminUsers((prev) => [{ ...created, ...userData, id: created.id, joinedDate: created.joinedDate }, ...prev]);
+        showToast(`User ${created.name} created successfully`, 'ok');
+      } catch (error) {
+        showToast(getAdminApiErrorMessage(error, 'Failed to create user'), 'err');
+      }
+    })();
   };
 
   const toggleUserStatus = (userId: string, reason?: string) => {
-    setAdminUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          const newActive = !u.active;
-          const newLog: import('../types').AdminAuditLogEntry = {
-            id: `LOG-${Date.now()}`,
-            action: newActive ? 'Account Reactivated' : 'Account Suspended',
-            actionAr: newActive ? 'إلغاء تجميد الحساب' : 'تجميد الحساب',
-            timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
-            details: newActive
-              ? 'Access reactivated by Super Admin'
-              : `Suspended by Super Admin. Reason: ${reason || 'Governance review'}`,
-            detailsAr: newActive
-              ? 'إلغاء التجميد من قبل المشرف العام'
-              : `تم التجميد من المشرف العام. السبب: ${reason || 'مراجعة حوكمة'}`,
-            actor: 'Super Admin',
-          };
-          return {
-            ...u,
-            active: newActive,
-            suspendedReason: newActive ? undefined : reason,
-            auditLog: [newLog, ...u.auditLog],
-          };
-        }
-        return u;
-      })
-    );
-    showToast(`User status updated successfully`, 'ok');
+    void (async () => {
+      const target = adminUsers.find((u) => u.id === userId);
+      if (!target) return;
+      try {
+        await adminService.setUserStatus(userId, target.active ? 'SUSPENDED' : 'ACTIVE', reason);
+        setAdminUsers((prev) =>
+          prev.map((u) => {
+            if (u.id !== userId) return u;
+            const newActive = !u.active;
+            const newLog: import('../types').AdminAuditLogEntry = {
+              id: `LOG-${Date.now()}`,
+              action: newActive ? 'Account Reactivated' : 'Account Suspended',
+              actionAr: newActive ? 'إلغاء تجميد الحساب' : 'تجميد الحساب',
+              timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+              details: newActive
+                ? 'Access reactivated by Super Admin'
+                : `Suspended by Super Admin. Reason: ${reason || 'Governance review'}`,
+              detailsAr: newActive
+                ? 'إلغاء التجميد من قبل المشرف العام'
+                : `تم التجميد من المشرف العام. السبب: ${reason || 'مراجعة حوكمة'}`,
+              actor: 'Super Admin',
+            };
+            return {
+              ...u,
+              active: newActive,
+              suspendedReason: newActive ? undefined : reason,
+              auditLog: [newLog, ...u.auditLog],
+            };
+          })
+        );
+        showToast(`User status updated successfully`, 'ok');
+      } catch (error) {
+        showToast(getAdminApiErrorMessage(error, 'Failed to update user status'), 'err');
+      }
+    })();
   };
 
   const reviewKyc = (
@@ -839,31 +895,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'VERIFIED' | 'REJECTED' | 'REVISION_REQUESTED',
     notes?: string
   ) => {
-    setAdminKycQueue((prev) =>
-      prev.map((item) => {
-        if (item.id === kycId) {
-          return {
-            ...item,
-            status,
-            reviewedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-            rejectionReason: status === 'REJECTED' ? notes : undefined,
-            revisionNotes: status === 'REVISION_REQUESTED' ? notes : undefined,
-          };
-        }
-        return item;
-      })
-    );
+    void (async () => {
+      try {
+        await adminService.reviewKyc(kycId, status, notes);
+        setAdminKycQueue((prev) =>
+          prev.map((item) => {
+            if (item.id === kycId) {
+              return {
+                ...item,
+                status,
+                reviewedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+                rejectionReason: status === 'REJECTED' ? notes : undefined,
+                revisionNotes: status === 'REVISION_REQUESTED' ? notes : undefined,
+              };
+            }
+            return item;
+          })
+        );
 
-    // Also notify
-    const target = adminKycQueue.find((k) => k.id === kycId);
-    showToast(
-      status === 'VERIFIED'
-        ? `Vendor ${target?.companyName || ''} successfully verified!`
-        : status === 'REVISION_REQUESTED'
-        ? `Revision requested with notes sent to vendor`
-        : `KYC submission rejected`,
-      status === 'VERIFIED' ? 'ok' : 'info'
-    );
+        const target = adminKycQueue.find((k) => k.id === kycId);
+        showToast(
+          status === 'VERIFIED'
+            ? `Vendor ${target?.companyName || ''} successfully verified!`
+            : status === 'REVISION_REQUESTED'
+            ? `Revision requested with notes sent to vendor`
+            : `KYC submission rejected`,
+          status === 'VERIFIED' ? 'ok' : 'info'
+        );
+      } catch (error) {
+        showToast(getAdminApiErrorMessage(error, 'Failed to review KYC'), 'err');
+      }
+    })();
   };
 
   const moderateEvent = (
@@ -871,55 +933,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'Approved' | 'Rejected' | 'Cancelled',
     notes?: string
   ) => {
-    setAdminEventsQueue((prev) =>
-      prev.map((ev) => {
-        if (ev.id === eventId) {
-          return {
-            ...ev,
-            status,
-            rejectionNotes: notes,
-          };
+    void (async () => {
+      try {
+        if (status === 'Approved') {
+          await adminService.reviewEvent(eventId, 'APPROVE');
+        } else if (status === 'Rejected') {
+          await adminService.reviewEvent(eventId, 'REJECT', notes);
+        } else {
+          await adminService.cancelEvent(eventId, notes || 'Administrative emergency suspension');
         }
-        return ev;
-      })
-    );
 
-    if (status === 'Approved') {
-      // also push to published events if approved
-      const modEv = adminEventsQueue.find((e) => e.id === eventId);
-      if (modEv && !events.some((e) => e.id === modEv.id)) {
-        setEvents((prev) => [
-          {
-            id: modEv.id,
-            title: modEv.title,
-            titleAr: modEv.titleAr,
-            cat: modEv.category,
-            date: modEv.date,
-            time: modEv.time,
-            venue: modEv.venue,
-            city: modEv.city,
-            price: modEv.price,
-            left: modEv.capacity,
-            capacity: modEv.capacity,
-            img: modEv.coverImage,
-            featured: false,
-            multi: false,
-            match: 95,
-            status: 'Published',
-            organizer: modEv.organizerName,
-            description: modEv.description,
-            descriptionAr: modEv.descriptionAr,
-            tiers: modEv.tiers,
-            speakers: modEv.speakers,
-            agenda: modEv.agenda,
-          },
-          ...prev,
-        ]);
+        setAdminEventsQueue((prev) =>
+          prev.map((ev) => {
+            if (ev.id === eventId) {
+              return {
+                ...ev,
+                status,
+                rejectionNotes: notes,
+              };
+            }
+            return ev;
+          })
+        );
+
+        if (status === 'Approved') {
+          showToast(`Event "${eventId}" approved. The organizer can publish it next.`, 'ok');
+        } else {
+          showToast(`Event decision saved (${status})`, 'info');
+        }
+      } catch (error) {
+        showToast(getAdminApiErrorMessage(error, 'Failed to moderate event'), 'err');
       }
-      showToast(`Event "${eventId}" approved and published to Marketplace!`, 'ok');
-    } else {
-      showToast(`Event decision saved (${status})`, 'info');
-    }
+    })();
   };
 
   const addCategory = (cat: Omit<AdminCategoryItem, 'id'>) => {

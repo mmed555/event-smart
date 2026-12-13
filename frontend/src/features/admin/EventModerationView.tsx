@@ -301,7 +301,7 @@ export const EventModerationView: React.FC<EventModerationViewProps> = ({ onBack
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-xs"
               >
                 <CheckCircle className="size-4" />
-                <span>{isAr ? 'اعتماد ونشر في السوق (Approve & Publish)' : 'Approve & Publish Event'}</span>
+                <span>{isAr ? 'اعتماد الفعالية' : 'Approve Event'}</span>
               </button>
 
               <button
