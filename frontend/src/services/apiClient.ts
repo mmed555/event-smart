@@ -64,19 +64,73 @@ apiClient.interceptors.request.use(
   }
 );
 
+const AUTH_PATHS_WITHOUT_SESSION_CLEAR = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+];
+
+function requestPath(url?: string): string {
+  return url || '';
+}
+
+function isAuthHandshake(url?: string): boolean {
+  const path = requestPath(url);
+  return AUTH_PATHS_WITHOUT_SESSION_CLEAR.some((item) => path.includes(item));
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem('eviq-refresh-token');
+  if (!refreshToken) return null;
+  const response = await axios.post<ApiResponse<{ token?: string; accessToken?: string; refreshToken?: string }>>(
+    `${API_BASE_URL}/auth/refresh`,
+    { refreshToken },
+    { headers: { 'Content-Type': 'application/json', Accept: 'application/json' } }
+  );
+  const data = response.data.data;
+  const nextAccess = data?.token || data?.accessToken;
+  if (!response.data.success || !nextAccess) return null;
+  localStorage.setItem('eviq-jwt-token', nextAccess);
+  if (data.refreshToken) localStorage.setItem('eviq-refresh-token', data.refreshToken);
+  return nextAccess;
+}
+
 // Response Interceptor: Centralized error handling
 apiClient.interceptors.response.use(
   (response) => {
     return response;
   },
-  (error: AxiosError<ApiResponse>) => {
+  async (error: AxiosError<ApiResponse>) => {
     // If backend returns a structured error envelope
     if (error.response?.data?.error) {
       console.warn(`[API Error ${error.response.status}]:`, error.response.data.error.message);
     }
 
-    // Auto logout on 401 Unauthorized (missing/expired/invalid JWT)
-    if (error.response?.status === 401) {
+    const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
+    const status = error.response?.status;
+
+    if (status === 401 && original && !original._retried && !isAuthHandshake(original.url)) {
+      original._retried = true;
+      try {
+        if (!refreshInFlight) {
+          refreshInFlight = refreshAccessToken().finally(() => {
+            refreshInFlight = null;
+          });
+        }
+        const nextAccess = await refreshInFlight;
+        if (nextAccess) {
+          original.headers.Authorization = `Bearer ${nextAccess}`;
+          return apiClient(original);
+        }
+      } catch {
+        // Refresh failed; fall through to session clear.
+      }
       try {
         clearSessionStorage();
         window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));

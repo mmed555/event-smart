@@ -1,5 +1,5 @@
 import { apiClient, ApiResponse, IS_MOCK_FALLBACK } from './apiClient';
-import { AISlots } from '../types';
+import { AILogisticsItem, AISlots } from '../types';
 
 export interface AIChatRequestPayload {
   message: string;
@@ -44,6 +44,50 @@ export const aiService = {
       }
       throw error;
     }
+  },
+
+  async getRecommendations(): Promise<Array<{ id: number; score: number }>> {
+    const response = await apiClient.get<
+      ApiResponse<{ events?: Array<{ id: number; score?: number }>; source?: string }>
+    >('/ai/recommendations', { params: { limit: 12 } });
+    const events = response.data.data?.events ?? [];
+    return events.map((event) => ({
+      id: event.id,
+      score: Math.round((event.score ?? 0) * (event.score && event.score <= 1 ? 100 : 1)),
+    }));
+  },
+
+  async suggestLogistics(eventId: number, estimatedBudget?: number): Promise<AILogisticsItem[]> {
+    const response = await apiClient.post<
+      ApiResponse<{
+        suggestions?: Array<{
+          serviceId: number;
+          serviceName: string;
+          categoryName: string;
+          priority: string;
+          quantity: number;
+          estimatedCost?: number;
+          rationale: string;
+        }>;
+        source?: string;
+      }>
+    >('/ai/logistics/suggest', { eventId, ...(estimatedBudget != null ? { estimatedBudget } : {}) });
+    const suggestions = response.data.data?.suggestions ?? [];
+    return suggestions.map((item) => ({
+      id: String(item.serviceId),
+      category: item.categoryName,
+      categoryAr: item.categoryName,
+      name: item.serviceName,
+      nameAr: item.serviceName,
+      suggestedQty: item.quantity,
+      unit: item.priority,
+      unitAr: item.priority,
+      estimatedCostMin: item.estimatedCost ?? 0,
+      estimatedCostMax: item.estimatedCost ?? 0,
+      specs: item.rationale,
+      specsAr: item.rationale,
+      selected: true,
+    }));
   },
 };
 

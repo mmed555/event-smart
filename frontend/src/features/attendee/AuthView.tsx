@@ -197,7 +197,7 @@ export const AuthView: React.FC = () => {
             : `${result.message} You can sign in after email verification.`,
           'ok'
         );
-        setMode('signin');
+        go('verify-email', { email: trimmedEmail });
         return;
       }
 
@@ -402,14 +402,7 @@ export const AuthView: React.FC = () => {
                 {mode === 'signin' && (
                   <button
                     type="button"
-                    onClick={() =>
-                      showToast(
-                        language === 'ar'
-                          ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني'
-                          : 'Password reset link sent to your email',
-                        'info'
-                      )
-                    }
+                    onClick={() => go('forgot-password')}
                     className="text-[11px] text-[#2563EB] hover:underline font-medium"
                   >
                     {language === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot password?'}

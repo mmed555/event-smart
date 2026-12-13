@@ -7,3 +7,6 @@ export * from './vendorService';
 export * from './organizerMarketplaceService';
 export * from './ticketsService';
 export * from './aiService';
+export * from './accountService';
+export * from './organizerOpsService';
+export * from './vendorDashboard';

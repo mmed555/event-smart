@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { MOCK_CATEGORIES } from '../../mock/data';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { EventCard } from '../../components/ui/EventCard';
 import {
   EventCardSkeleton,
@@ -20,7 +21,10 @@ import {
 import clsx from 'clsx';
 
 export const SearchDiscoveryView: React.FC = () => {
-  const { events, favs, toggleFav, screenParams, go, isLoading } = useApp();
+  const { events, favs, toggleFav, screenParams, go, isLoading, eventCategories } = useApp();
+  const categoryOptions = IS_MOCK_FALLBACK
+    ? MOCK_CATEGORIES
+    : eventCategories.map((cat) => ({ name: cat.name, nameAr: cat.nameAr }));
   const { t, language } = useI18n();
 
   const [query, setQuery] = useState(screenParams.q || '');
@@ -204,7 +208,7 @@ export const SearchDiscoveryView: React.FC = () => {
                 >
                   {t('All categories')}
                 </button>
-                {MOCK_CATEGORIES.map((cat) => (
+                {categoryOptions.map((cat) => (
                   <button
                     key={cat.name}
                     onClick={() => setSelectedCat(cat.name)}

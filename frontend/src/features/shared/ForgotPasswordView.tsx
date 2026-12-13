@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { authService, getApiErrorMessage } from '../../services/authService';
 import { useI18n } from '../../i18n';
 import { AuthCardSkeleton } from '../../components/ui/skeleton';
 import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, KeyRound, Sparkles } from 'lucide-react';
@@ -21,7 +22,7 @@ export const ForgotPasswordView: React.FC = () => {
     return <AuthCardSkeleton />;
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -32,14 +33,18 @@ export const ForgotPasswordView: React.FC = () => {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await authService.forgotPassword(email.trim());
       setSubmitted(true);
       showToast(
-        isAr ? 'تم إرسال رمز استعادة كلمة المرور بنجاح' : 'Reset code sent successfully to your email',
+        isAr ? 'إذا كان البريد مسجلاً فسيصلك رمز الاستعادة' : 'If the email is registered, a reset token was sent',
         'ok'
       );
-    }, 800);
+    } catch (err) {
+      setError(getApiErrorMessage(err, isAr ? 'تعذر إرسال طلب الاستعادة' : 'Could not send the reset request'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -60,8 +65,8 @@ export const ForgotPasswordView: React.FC = () => {
           </h1>
           <p className="mt-2 text-xs text-slate-500 leading-relaxed">
             {isAr
-              ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رمز تحقق من 6 أرقام لإعادة تعيين كلمة المرور فوراً.'
-              : 'Enter your registered email address and we will send you a 6-digit verification code to reset your password.'}
+              ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رمز الاستعادة لإعادة تعيين كلمة المرور.'
+              : 'Enter your registered email address and we will send a reset token to set a new password.'}
           </p>
         </div>
 
@@ -108,7 +113,7 @@ export const ForgotPasswordView: React.FC = () => {
                 <div className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
               ) : (
                 <>
-                  <span>{isAr ? 'إرسال رمز التحقق' : 'Send Reset Code'}</span>
+                  <span>{isAr ? 'إرسال رمز الاستعادة' : 'Send Reset Token'}</span>
                   {isAr ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
                 </>
               )}
@@ -128,10 +133,10 @@ export const ForgotPasswordView: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => navigate(`/verify-email?email=${encodeURIComponent(email)}&purpose=reset`)}
+              onClick={() => navigate(`/reset-password?email=${encodeURIComponent(email)}`)}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-3 text-xs font-bold text-white shadow-soft hover:bg-blue-600 transition"
             >
-              <span>{isAr ? 'إدخال رمز التحقق الآن (S05)' : 'Enter 6-Digit Code (S05)'}</span>
+              <span>{isAr ? 'إدخال رمز الاستعادة الآن' : 'Enter the reset token'}</span>
               {isAr ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
             </button>
           </div>

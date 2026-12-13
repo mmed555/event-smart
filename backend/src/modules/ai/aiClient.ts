@@ -271,31 +271,43 @@ export class AiClient {
     payload: RecommendHybridRequest,
     stubMode?: string
   ): Promise<RecommendHybridResponse> {
-    recommendHybridRequestSchema.parse(payload);
-    return this.executeRequest<RecommendHybridResponse>(
+    const parsed = recommendHybridRequestSchema.parse(payload);
+    const { toFastapiRecommendRequest, mapFastapiRecommendResponse } = await import("./ai.fastapi.adapter.js");
+    const raw = await this.executeRequest<unknown>(
       "/recommend/hybrid",
-      payload,
-      recommendHybridResponseSchema,
+      toFastapiRecommendRequest(parsed),
+      z.unknown(),
       stubMode
     );
+    const mapped = recommendHybridResponseSchema.safeParse(mapFastapiRecommendResponse(raw));
+    if (!mapped.success) throw new AiValidationError(mapped.error);
+    return mapped.data;
   }
 
   public async postLogisticsSuggest(
     payload: LogisticsSuggestRequest,
     stubMode?: string
   ): Promise<LogisticsSuggestResponse> {
-    logisticsSuggestRequestSchema.parse(payload);
-    return this.executeRequest<LogisticsSuggestResponse>(
+    const parsed = logisticsSuggestRequestSchema.parse(payload);
+    const { toFastapiLogisticsRequest, mapFastapiLogisticsResponse } = await import("./ai.fastapi.adapter.js");
+    const raw = await this.executeRequest<unknown>(
       "/logistics/suggest",
-      payload,
-      logisticsSuggestResponseSchema,
+      toFastapiLogisticsRequest(parsed),
+      z.unknown(),
       stubMode
     );
+    const mapped = logisticsSuggestResponseSchema.safeParse(mapFastapiLogisticsResponse(raw, parsed.services));
+    if (!mapped.success) throw new AiValidationError(mapped.error);
+    return mapped.data;
   }
 
   public async postRfqMatch(payload: RfqMatchRequest, stubMode?: string): Promise<RfqMatchResponse> {
-    rfqMatchRequestSchema.parse(payload);
-    return this.executeRequest<RfqMatchResponse>("/rfq/match", payload, rfqMatchResponseSchema, stubMode);
+    const parsed = rfqMatchRequestSchema.parse(payload);
+    const { toFastapiMatchRequest, mapFastapiMatchResponse } = await import("./ai.fastapi.adapter.js");
+    const raw = await this.executeRequest<unknown>("/rfq/match", toFastapiMatchRequest(parsed), z.unknown(), stubMode);
+    const mapped = rfqMatchResponseSchema.safeParse(mapFastapiMatchResponse(raw));
+    if (!mapped.success) throw new AiValidationError(mapped.error);
+    return mapped.data;
   }
 }
 

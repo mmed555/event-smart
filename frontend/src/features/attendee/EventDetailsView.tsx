@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { eventsService } from '../../services/eventsService';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
+import { EventItem } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { Button } from '../../components/ui/Button';
@@ -45,12 +48,39 @@ export const EventDetailsView: React.FC = () => {
   const { t, language, dir } = useI18n();
 
   // Selected event (default to first event if not specified)
-  const eventId = screenParams.id || 1;
-  const event = events.find((e) => e.id === eventId) || events[0];
+  const eventId = screenParams.id || events[0]?.id || 0;
+  const cached = events.find((e) => e.id === eventId);
+  const [loadedEvent, setLoadedEvent] = useState<EventItem | null>(cached || null);
+  const [detailMissing, setDetailMissing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!eventId) {
+      setDetailMissing(true);
+      return;
+    }
+    setLoadedEvent(cached || null);
+    setDetailMissing(false);
+    void eventsService
+      .getEventById(eventId)
+      .then((detail) => {
+        if (cancelled) return;
+        if (detail) setLoadedEvent(detail);
+        else if (!cached) setDetailMissing(true);
+      })
+      .catch(() => {
+        if (!cancelled && !cached && !IS_MOCK_FALLBACK) setDetailMissing(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+
+  const event = loadedEvent || cached || (IS_MOCK_FALLBACK ? events[0] : undefined);
 
   // Multi-tier selection state: maps tierId -> quantity
   const initialTiersState: Record<string, number> = {};
-  if (event.tiers && event.tiers.length > 0) {
+  if (event?.tiers && event.tiers.length > 0) {
     event.tiers.forEach((tier, index) => {
       initialTiersState[tier.id] = index === 0 ? 1 : 0;
     });
@@ -76,7 +106,30 @@ export const EventDetailsView: React.FC = () => {
   const [showAttendeeInputs, setShowAttendeeInputs] = useState(false);
   const [attendeeDetails, setAttendeeDetails] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    if (!event?.tiers?.length) return;
+    const next: Record<string, number> = {};
+    event.tiers.forEach((tier, index) => {
+      next[tier.id] = index === 0 ? 1 : 0;
+    });
+    setSelectedTiers(next);
+  }, [event?.id, event?.tiers?.map((tier) => tier.id).join(',')]);
+
   // Available tiers list
+  if (!event) {
+    return (
+      <div className="mx-auto max-w-[1280px] px-4 py-16 text-center text-sm text-slate-500">
+        {detailMissing
+          ? language === 'ar'
+            ? 'تعذر العثور على هذه الفعالية.'
+            : 'This event could not be found.'
+          : language === 'ar'
+            ? 'جاري تحميل تفاصيل الفعالية...'
+            : 'Loading event details...'}
+      </div>
+    );
+  }
+
   const tiersList = event.tiers && event.tiers.length > 0 ? event.tiers : [
     {
       id: 'tier-default',

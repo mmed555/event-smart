@@ -29,7 +29,7 @@ export const CheckinGateView: React.FC = () => {
 
   const [isScanningSim, setIsScanningSim] = useState<boolean>(false);
 
-  const totalTickets = tickets.length || 3;
+  const totalTickets = tickets.length;
   const admittedCount = gateScans.filter((s) => s.status === 'ADMIT').length;
   const duplicateCount = gateScans.filter((s) => s.status === 'DUPLICATE').length;
   const invalidCount = gateScans.filter((s) => s.status === 'INVALID').length;

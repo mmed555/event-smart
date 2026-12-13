@@ -118,6 +118,280 @@ export function mapFastapiNlpToInternal(
   };
 }
 
+function unwrapFastapiData(payload: unknown): unknown {
+  if (payload && typeof payload === "object" && "success" in payload && "data" in payload) {
+    return (payload as { data: unknown }).data;
+  }
+  return payload;
+}
+
+function reasonObjects(reasons: unknown): Array<{ code: string; weight: number }> {
+  if (!Array.isArray(reasons)) return [];
+  return reasons.slice(0, 50).map((reason) => {
+    if (reason && typeof reason === "object" && "code" in reason) {
+      const item = reason as { code: string; weight?: number };
+      return { code: String(item.code).slice(0, 100), weight: Math.max(0, Math.min(1, Number(item.weight ?? 0.5))) };
+    }
+    return { code: String(reason).slice(0, 100), weight: 0.5 };
+  });
+}
+
+export function mapFastapiRecommendResponse(payload: unknown): {
+  items: Array<{ eventId: number; score: number; reasons: Array<{ code: string; weight: number }> }>;
+} {
+  const data = unwrapFastapiData(payload) as {
+    items?: Array<{ eventId: number; score: number; reasons: unknown }>;
+    recommendations?: Array<{ event_id: number; score: number; reasons?: unknown }>;
+  };
+  if (Array.isArray(data?.items)) {
+    return {
+      items: data.items.map((item) => ({
+        eventId: item.eventId,
+        score: item.score,
+        reasons: reasonObjects(item.reasons),
+      })),
+    };
+  }
+  const recommendations = Array.isArray(data?.recommendations) ? data.recommendations : [];
+  return {
+    items: recommendations.map((item) => ({
+      eventId: item.event_id,
+      score: item.score > 1 ? item.score / 100 : item.score,
+      reasons: reasonObjects(item.reasons),
+    })),
+  };
+}
+
+export function toFastapiRecommendRequest(payload: {
+  customerId: number;
+  history: {
+    categoryCounts: Record<string, number>;
+    cityCounts: Record<string, number>;
+  };
+  candidates: Array<{
+    eventId: number;
+    categorySlug: string;
+    city: string;
+    startAt: string;
+    minPrice: number;
+    popularity: { bookings: number; views: number; ratingAverage: number | null };
+  }>;
+  limit: number;
+}) {
+  const topCity =
+    Object.entries(payload.history.cityCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  return {
+    user_id: payload.customerId,
+    user_interests: Object.keys(payload.history.categoryCounts),
+    user_city: topCity,
+    booking_history_categories: Object.keys(payload.history.categoryCounts),
+    candidate_events: payload.candidates.map((candidate) => ({
+      id: candidate.eventId,
+      title: candidate.categorySlug,
+      description: "",
+      category: candidate.categorySlug,
+      city: candidate.city,
+      price: candidate.minPrice,
+      start_date: candidate.startAt,
+      views_count: candidate.popularity.views,
+      bookings_count: candidate.popularity.bookings,
+      avg_rating: candidate.popularity.ratingAverage ?? 0,
+    })),
+    limit: payload.limit,
+    locale: "ar",
+  };
+}
+
+export function toFastapiLogisticsRequest(payload: {
+  event: { category: string; format: string; capacity: number; durationHours: number };
+  estimatedBudget?: number;
+}) {
+  return {
+    event_type: payload.event.category || "conference",
+    expected_attendees: Math.max(1, payload.event.capacity || 1),
+    venue_type: payload.event.format || "IN_PERSON",
+    estimated_budget: payload.estimatedBudget ?? 0,
+    duration_days: Math.max(1, Math.ceil((payload.event.durationHours || 1) / 24)),
+    locale: "ar",
+  };
+}
+
+export function mapFastapiLogisticsResponse(
+  payload: unknown,
+  services: Array<{ id: number; name: string; categoryName: string }>
+): {
+  suggestions: Array<{
+    serviceId: number;
+    priority: "HIGH" | "MEDIUM" | "LOW";
+    quantity: number;
+    estimatedCost?: number;
+    rationale: string;
+  }>;
+  estimatedTotal?: number;
+} {
+  const data = unwrapFastapiData(payload) as {
+    suggestions?: Array<{
+      serviceId: number;
+      priority: "HIGH" | "MEDIUM" | "LOW";
+      quantity: number;
+      estimatedCost?: number;
+      rationale: string;
+    }>;
+    estimatedTotal?: number;
+    requirements?: Array<{
+      service_key: string;
+      item_name: string;
+      category: string;
+      quantity: number;
+      priority: string;
+      specification?: string;
+      estimated_cost_range?: { min: number; max: number };
+    }>;
+    event_summary?: { total_estimated_cost?: number };
+  };
+  if (Array.isArray(data?.suggestions)) {
+    return { suggestions: data.suggestions, estimatedTotal: data.estimatedTotal };
+  }
+  const requirements = Array.isArray(data?.requirements) ? data.requirements : [];
+  const suggestions = requirements.flatMap((item) => {
+    const needle = `${item.service_key} ${item.item_name} ${item.category}`.toLowerCase();
+    const match =
+      services.find((service) => needle.includes(service.name.toLowerCase())) ||
+      services.find((service) => service.categoryName.toLowerCase().includes(String(item.category).toLowerCase())) ||
+      services.find((service) => String(item.category).toLowerCase().includes(service.categoryName.toLowerCase()));
+    if (!match) return [];
+    const priorityRaw = String(item.priority).toUpperCase();
+    const priority: "HIGH" | "MEDIUM" | "LOW" =
+      priorityRaw === "HIGH" || priorityRaw === "LOW" ? priorityRaw : "MEDIUM";
+    return [
+      {
+        serviceId: match.id,
+        priority,
+        quantity: item.quantity,
+        estimatedCost: item.estimated_cost_range
+          ? (item.estimated_cost_range.min + item.estimated_cost_range.max) / 2
+          : undefined,
+        rationale: item.specification || item.item_name,
+      },
+    ];
+  });
+  return {
+    suggestions,
+    estimatedTotal: data?.event_summary?.total_estimated_cost,
+  };
+}
+
+export function toFastapiMatchRequest(payload: {
+  rfq: { serviceId: number; city: string; executionDate: string; estimatedBudget?: number };
+  vendors: Array<{
+    companyId: number;
+    servicesMatch: boolean;
+    city: string;
+    busyOnDate: boolean;
+    ratingAverage: number | null;
+    reviewsCount: number;
+    completedOrders: number;
+    pricingReference?: number;
+  }>;
+}) {
+  const execution = new Date(payload.rfq.executionDate);
+  const day = Number.isNaN(execution.getTime())
+    ? new Date().toISOString().slice(0, 10)
+    : execution.toISOString().slice(0, 10);
+  return {
+    rfq_id: payload.rfq.serviceId,
+    required_services: [String(payload.rfq.serviceId)],
+    event_city: payload.rfq.city,
+    event_dates: { start: day, end: day },
+    max_budget: payload.rfq.estimatedBudget ?? 0,
+    candidate_vendors: payload.vendors.map((vendor) => ({
+      id: vendor.companyId,
+      company_name: `Vendor ${vendor.companyId}`,
+      city: vendor.city,
+      service_keys: vendor.servicesMatch ? [String(payload.rfq.serviceId)] : [],
+      verified_kyc: true,
+      avg_rating: vendor.ratingAverage ?? 0,
+      total_reviews: vendor.reviewsCount,
+      completed_orders: vendor.completedOrders,
+      has_conflicting_bookings: vendor.busyOnDate,
+      estimated_base_rate: vendor.pricingReference,
+    })),
+    locale: "ar",
+  };
+}
+
+export function mapFastapiMatchResponse(payload: unknown): {
+  matches: Array<{
+    companyId: number;
+    score: number;
+    breakdown: {
+      servicesMatch: number;
+      locationProximity: number;
+      availability: number;
+      rating: number;
+      experience: number;
+      estimatedCost: number;
+    };
+  }>;
+} {
+  const data = unwrapFastapiData(payload) as {
+    matches?: Array<{
+      companyId?: number;
+      vendor_id?: number;
+      score?: number;
+      match_score?: number;
+      match_percentage?: number;
+      breakdown?: {
+        servicesMatch: number;
+        locationProximity: number;
+        availability: number;
+        rating: number;
+        experience: number;
+        estimatedCost: number;
+      };
+      factor_scores?: {
+        service_match: number;
+        availability: number;
+        rating_score: number;
+        location_proximity: number;
+        experience: number;
+        budget_alignment: number;
+      };
+    }>;
+  };
+  const matches = Array.isArray(data?.matches) ? data.matches : [];
+  return {
+    matches: matches.map((item) => {
+      if (item.companyId && item.breakdown && typeof item.score === "number") {
+        return {
+          companyId: item.companyId,
+          score: item.score,
+          breakdown: item.breakdown,
+        };
+      }
+      const factors = item.factor_scores;
+      const score =
+        typeof item.match_percentage === "number"
+          ? item.match_percentage
+          : (item.match_score ?? 0) <= 1
+            ? (item.match_score ?? 0) * 100
+            : item.match_score ?? 0;
+      return {
+        companyId: item.vendor_id ?? item.companyId ?? 0,
+        score,
+        breakdown: {
+          servicesMatch: Math.round((factors?.service_match ?? 0) * 30),
+          locationProximity: Math.round((factors?.location_proximity ?? 0) * 20),
+          availability: Math.round((factors?.availability ?? 0) * 15),
+          rating: Math.round((factors?.rating_score ?? 0) * 15),
+          experience: Math.round((factors?.experience ?? 0) * 10),
+          estimatedCost: Math.round((factors?.budget_alignment ?? 0) * 10),
+        },
+      };
+    }),
+  };
+}
+
 export function presentPublicChatResponse(result: {
   sessionId: string;
   reply: string;

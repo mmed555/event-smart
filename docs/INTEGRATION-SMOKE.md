@@ -63,6 +63,6 @@ Browser pass on the same stack:
 
 Booking payment, gate scan, and Socket.IO room join were covered by earlier integration slices and are not repeated in this recorded run.
 
-## Known open item
+## Session refresh
 
-The web client does not refresh tokens. An expired access token clears the session (compatibility gap FE-BE-05 remains Open).
+The web client refreshes an expired access token through `POST /auth/refresh` and retries the failed request once. A failed refresh clears the session. Compatibility gap FE-BE-05 is closed.

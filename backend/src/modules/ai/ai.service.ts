@@ -177,9 +177,8 @@ export class AiService {
     if (input.currentSlots?.format === "Hybrid") currentSlots.format = "HYBRID";
 
     // 4. Reference taxonomy
-    const categories = (
-      await prisma.eventCategory.findMany({ select: { slug: true } })
-    ).map((c) => c.slug);
+    const categoryRows = await prisma.eventCategory.findMany({ select: { slug: true, name: true } });
+    const categories = categoryRows.map((c) => c.slug);
     const venues = await prisma.venue.findMany({ select: { city: true }, distinct: ["city"] });
     const cities = Array.from(
       new Set(["Cairo", "Alexandria", "Giza", "Mansoura", "Aswan", "Luxor", ...venues.map((v) => v.city)])
@@ -213,8 +212,12 @@ export class AiService {
       const cleanReply = stripHtml(nlpRes.reply);
       const validatedSlots: NlpChatSlots = {};
 
-      if (nlpRes.slots.category && categories.includes(nlpRes.slots.category.toLowerCase())) {
-        validatedSlots.category = nlpRes.slots.category.toLowerCase();
+      if (nlpRes.slots.category) {
+        const needle = nlpRes.slots.category.toLowerCase();
+        const matched = categoryRows.find(
+          (category) => category.slug.toLowerCase() === needle || category.name.toLowerCase() === needle
+        );
+        if (matched) validatedSlots.category = matched.slug;
       }
       if (nlpRes.slots.city && typeof nlpRes.slots.city === "string") {
         validatedSlots.city = stripHtml(nlpRes.slots.city).slice(0, 100);
