@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { Role } from '../../types';
@@ -17,7 +17,11 @@ import {
 import clsx from 'clsx';
 
 export const UsersListView: React.FC = () => {
-  const { adminUsers, toggleUserStatus, addAdminUser, isLoading } = useApp();
+  const { adminUsers, toggleUserStatus, addAdminUser, refreshAdminUsers, isLoading } = useApp();
+
+  useEffect(() => {
+    void refreshAdminUsers();
+  }, [refreshAdminUsers]);
   const { language } = useI18n();
   const isAr = language === 'ar';
 
