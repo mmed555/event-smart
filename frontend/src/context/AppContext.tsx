@@ -15,6 +15,8 @@ import {
   AdminDisputeItem,
   AdminBroadcastItem,
   AdminSystemHealthMetrics,
+  AdminLiveOverview,
+  EMPTY_ADMIN_LIVE_OVERVIEW,
   AdminSystemSettings,
   VendorTab,
   VendorCompanyProfile,
@@ -191,6 +193,8 @@ interface AppContextType {
   adminDisputes: AdminDisputeItem[];
   adminBroadcasts: AdminBroadcastItem[];
   adminMetrics: AdminSystemHealthMetrics;
+  adminOverview: AdminLiveOverview;
+  refreshAdminHealth: () => Promise<void>;
   adminSettings: AdminSystemSettings;
   addAdminUser: (
     userData: Omit<AdminUserItem, 'id' | 'joinedDate'> & { id?: string; password: string }
@@ -835,11 +839,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [adminEventsQueue, setAdminEventsQueue] = useState<AdminModerationEvent[]>(
     IS_MOCK_FALLBACK ? INITIAL_MODERATION_EVENTS : []
   );
-  const [adminCategories, setAdminCategories] = useState<AdminCategoryItem[]>(INITIAL_ADMIN_CATEGORIES);
-  const [adminDisputes, setAdminDisputes] = useState<AdminDisputeItem[]>(INITIAL_ADMIN_DISPUTES);
-  const [adminBroadcasts, setAdminBroadcasts] = useState<AdminBroadcastItem[]>(INITIAL_ADMIN_BROADCASTS);
-  const [adminMetrics] = useState<AdminSystemHealthMetrics>(INITIAL_ADMIN_SYSTEM_METRICS);
-  const [adminSettings, setAdminSettings] = useState<AdminSystemSettings>(INITIAL_ADMIN_SETTINGS);
+  const [adminCategories, setAdminCategories] = useState<AdminCategoryItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ADMIN_CATEGORIES : []
+  );
+  const [adminDisputes, setAdminDisputes] = useState<AdminDisputeItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ADMIN_DISPUTES : []
+  );
+  const [adminBroadcasts, setAdminBroadcasts] = useState<AdminBroadcastItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_ADMIN_BROADCASTS : []
+  );
+  const [adminMetrics, setAdminMetrics] = useState<AdminSystemHealthMetrics>(
+    IS_MOCK_FALLBACK
+      ? INITIAL_ADMIN_SYSTEM_METRICS
+      : {
+          apiLatencyMs: 0,
+          apiSuccessRate: 0,
+          aiLatencyMs: 0,
+          aiUptimePercent: 0,
+          aiExtractionAccuracy: 0,
+          gateCheckinAvgMs: 0,
+          gateThroughputPerMin: 0,
+          activeGateSockets: 0,
+          totalCheckinsToday: 0,
+          dbPoolUsagePercent: 0,
+          memoryUsagePercent: 0,
+        }
+  );
+  const [adminOverview, setAdminOverview] = useState<AdminLiveOverview>(EMPTY_ADMIN_LIVE_OVERVIEW);
+  const [adminSettings, setAdminSettings] = useState<AdminSystemSettings>(
+    IS_MOCK_FALLBACK ? INITIAL_ADMIN_SETTINGS : { ...INITIAL_ADMIN_SETTINGS, aiApiKeyMasked: '—' }
+  );
 
   const refreshAdminUsers = useCallback(async () => {
     try {
@@ -875,6 +904,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         showToast(getAdminApiErrorMessage(error, 'Failed to load moderation queue'), 'err');
       }
+    }
+    if (IS_MOCK_FALLBACK) return;
+    try {
+      setAdminCategories(await adminService.listCategories());
+    } catch (error) {
+      showToast(getAdminApiErrorMessage(error, 'Failed to load categories'), 'err');
+    }
+    try {
+      setAdminDisputes(await adminService.listDisputes());
+    } catch (error) {
+      showToast(getAdminApiErrorMessage(error, 'Failed to load disputes'), 'err');
+    }
+    try {
+      const snapshot = await adminService.getAnalyticsSnapshot();
+      setAdminMetrics(snapshot.metrics);
+      setAdminOverview(snapshot.overview);
+    } catch (error) {
+      showToast(getAdminApiErrorMessage(error, 'Failed to load system health'), 'err');
+    }
+  };
+
+  const refreshAdminHealth = async () => {
+    if (IS_MOCK_FALLBACK) return;
+    try {
+      const snapshot = await adminService.getAnalyticsSnapshot();
+      setAdminMetrics(snapshot.metrics);
+      setAdminOverview(snapshot.overview);
+    } catch (error) {
+      showToast(getAdminApiErrorMessage(error, 'Failed to load system health'), 'err');
     }
   };
 
@@ -1055,6 +1113,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCategory = (cat: Omit<AdminCategoryItem, 'id'>) => {
+    if (!IS_MOCK_FALLBACK) {
+      void (async () => {
+        try {
+          await adminService.createCategory(cat);
+          setAdminCategories(await adminService.listCategories());
+          showToast(`Category "${cat.name}" added successfully!`, 'ok');
+        } catch (error) {
+          showToast(getAdminApiErrorMessage(error, 'Failed to create category'), 'err');
+        }
+      })();
+      return;
+    }
     const newCat: AdminCategoryItem = {
       ...cat,
       id: `CAT-${Date.now()}`,
@@ -1064,6 +1134,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleCategoryActive = (id: string) => {
+    if (!IS_MOCK_FALLBACK) {
+      showToast('Category availability is managed by the taxonomy and has no disable flag.', 'info');
+      return;
+    }
     setAdminCategories((prev) =>
       prev.map((c) => (c.id === id ? { ...c, active: !c.active } : c))
     );
@@ -1074,6 +1148,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'Open' | 'In Progress' | 'Resolved',
     note?: string
   ) => {
+    if (!IS_MOCK_FALLBACK) {
+      void (async () => {
+        try {
+          await adminService.updateDispute(id, status, note);
+          setAdminDisputes(await adminService.listDisputes());
+          showToast(`Dispute #${id} updated to ${status}`, 'ok');
+        } catch (error) {
+          showToast(getAdminApiErrorMessage(error, 'Failed to update dispute'), 'err');
+        }
+      })();
+      return;
+    }
     setAdminDisputes((prev) =>
       prev.map((d) => {
         if (d.id === id) {
@@ -1101,6 +1187,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const sendBroadcast = (broadcast: Omit<AdminBroadcastItem, 'id' | 'sentAt'>) => {
+    if (!IS_MOCK_FALLBACK) {
+      void (async () => {
+        try {
+          const sent = await adminService.sendBroadcast(broadcast);
+          setAdminBroadcasts((prev) => [sent, ...prev]);
+          showToast(`Broadcast notification sent to ${sent.recipientsCount} users!`, 'ok');
+        } catch (error) {
+          showToast(getAdminApiErrorMessage(error, 'Failed to send broadcast'), 'err');
+        }
+      })();
+      return;
+    }
     const newBroadcast: AdminBroadcastItem = {
       ...broadcast,
       id: `BRD-${Date.now()}`,
@@ -1112,7 +1210,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateAdminSettings = (settings: Partial<AdminSystemSettings>) => {
     setAdminSettings((prev) => ({ ...prev, ...settings }));
-    showToast('Platform settings updated successfully', 'ok');
+    showToast(
+      IS_MOCK_FALLBACK
+        ? 'Platform settings updated successfully'
+        : 'Settings saved for this session. The API has no settings store.',
+      'ok'
+    );
   };
 
   // -------------------------------------------------------------
@@ -1969,6 +2072,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         adminDisputes,
         adminBroadcasts,
         adminMetrics,
+        adminOverview,
+        refreshAdminHealth,
         adminSettings,
         addAdminUser,
         refreshAdminUsers,
