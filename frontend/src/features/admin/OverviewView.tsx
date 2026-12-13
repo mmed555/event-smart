@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { useI18n } from '../../i18n';
 import { AdminOverviewSkeleton } from '../../components/ui/skeleton';
 import {
@@ -32,6 +33,8 @@ export const OverviewView: React.FC = () => {
     adminDisputes,
     adminUsers,
     adminMetrics,
+    adminOverview,
+    adminCategories,
     setActiveAdminTab,
     isLoading,
   } = useApp();
@@ -119,7 +122,9 @@ export const OverviewView: React.FC = () => {
           </div>
           <div>
             <div className="text-slate-400 text-[11px] font-medium">{isAr ? 'سرعة بوابات الـ QR' : 'Gate Verify Speed'}</div>
-            <div className="font-mono text-lg font-black text-emerald-400 mt-0.5">0.29s (SLA &lt; 1s)</div>
+            <div className="font-mono text-lg font-black text-emerald-400 mt-0.5">
+              {IS_MOCK_FALLBACK ? '0.29s (SLA < 1s)' : '—'}
+            </div>
           </div>
         </div>
       </div>
@@ -225,7 +230,7 @@ export const OverviewView: React.FC = () => {
           </div>
           <div className="font-mono text-xl font-black text-slate-900">{adminUsers.length.toLocaleString()}</div>
           <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
-            <TrendingUp className="size-3" /> +9.1% {isAr ? 'هذا الشهر' : 'mo.'}
+            <TrendingUp className="size-3" /> {IS_MOCK_FALLBACK ? `+9.1% ${isAr ? 'هذا الشهر' : 'mo.'}` : (isAr ? 'من قائمة المستخدمين' : 'From user directory')}
           </div>
         </div>
 
@@ -235,9 +240,14 @@ export const OverviewView: React.FC = () => {
             <span className="text-[11px] font-bold uppercase">{isAr ? 'الفعاليات' : 'Events'}</span>
             <Calendar className="size-4 text-indigo-600" />
           </div>
-          <div className="font-mono text-xl font-black text-slate-900">148</div>
+          <div className="font-mono text-xl font-black text-slate-900">
+            {IS_MOCK_FALLBACK ? '148' : adminOverview.eventsTotal.toLocaleString()}
+          </div>
           <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
-            <TrendingUp className="size-3" /> +12.0% {isAr ? 'نشط' : 'active'}
+            <TrendingUp className="size-3" />
+            {IS_MOCK_FALLBACK
+              ? `+12.0% ${isAr ? 'نشط' : 'active'}`
+              : `${adminOverview.publishedEvents} ${isAr ? 'منشورة' : 'published'}`}
           </div>
         </div>
 
@@ -247,9 +257,11 @@ export const OverviewView: React.FC = () => {
             <span className="text-[11px] font-bold uppercase">{isAr ? 'الحجوزات' : 'Bookings'}</span>
             <Ticket className="size-4 text-cyan-600" />
           </div>
-          <div className="font-mono text-xl font-black text-slate-900">11,930</div>
+          <div className="font-mono text-xl font-black text-slate-900">
+            {IS_MOCK_FALLBACK ? '11,930' : adminOverview.bookingsTotal.toLocaleString()}
+          </div>
           <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
-            <TrendingUp className="size-3" /> +15.3%
+            <TrendingUp className="size-3" /> {IS_MOCK_FALLBACK ? '+15.3%' : (isAr ? 'كل الحالات' : 'All statuses')}
           </div>
         </div>
 
@@ -259,9 +271,11 @@ export const OverviewView: React.FC = () => {
             <span className="text-[11px] font-bold uppercase">{isAr ? 'الشركات' : 'Vendors'}</span>
             <Building className="size-4 text-purple-600" />
           </div>
-          <div className="font-mono text-xl font-black text-slate-900">46</div>
+          <div className="font-mono text-xl font-black text-slate-900">
+            {IS_MOCK_FALLBACK ? '46' : adminOverview.verifiedCompanies.toLocaleString()}
+          </div>
           <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600">
-            <CheckCircle className="size-3" /> 100% KYC
+            <CheckCircle className="size-3" /> {IS_MOCK_FALLBACK ? '100% KYC' : (isAr ? 'موثّقة' : 'Verified')}
           </div>
         </div>
 
@@ -271,7 +285,9 @@ export const OverviewView: React.FC = () => {
             <span className="text-[11px] font-bold uppercase">{isAr ? 'المبيعات' : 'Revenue'}</span>
             <DollarSign className="size-4 text-emerald-600" />
           </div>
-          <div className="font-mono text-xl font-black text-slate-900">1.84M</div>
+          <div className="font-mono text-xl font-black text-slate-900">
+            {IS_MOCK_FALLBACK ? '1.84M' : adminOverview.grossRevenue.toLocaleString()}
+          </div>
           <div className="text-[10px] font-mono font-bold text-slate-500">EGP Volume</div>
         </div>
 
@@ -316,25 +332,35 @@ export const OverviewView: React.FC = () => {
                 {isAr ? 'قطاع التذاكر والجمهور' : 'Ticketing & Audience'}
               </span>
               <span className="text-[10px] font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200">
-                8,214 {isAr ? 'مستخدم' : 'Users'}
+                {IS_MOCK_FALLBACK ? '8,214' : adminOverview.attendees.toLocaleString()} {isAr ? 'مستخدم' : 'Users'}
               </span>
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'إجمالي التذاكر الصادرة:' : 'Total Issued Tickets:'}</span>
-                <span className="font-mono font-bold text-slate-900">18,420</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {IS_MOCK_FALLBACK ? '18,420' : adminOverview.ticketsSold.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'معدل الحضور الفعلي:' : 'Gate Attendance Rate:'}</span>
-                <span className="font-mono font-bold text-emerald-600">88.4%</span>
+                <span className="font-mono font-bold text-emerald-600">{IS_MOCK_FALLBACK ? '88.4%' : '—'}</span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'متوسط سعر التذكرة:' : 'Avg Ticket Price:'}</span>
-                <span className="font-mono font-bold text-slate-900">154 EGP</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {IS_MOCK_FALLBACK
+                    ? '154 EGP'
+                    : adminOverview.ticketsSold > 0
+                      ? `${Math.round(adminOverview.grossRevenue / adminOverview.ticketsSold)} EGP`
+                      : '—'}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
-                <span>{isAr ? 'تذاكر مستردة:' : 'Refunded Tickets:'}</span>
-                <span className="font-mono font-bold text-slate-500">42 (0.2%)</span>
+                <span>{isAr ? (IS_MOCK_FALLBACK ? 'تذاكر مستردة:' : 'حجوزات ملغاة:') : IS_MOCK_FALLBACK ? 'Refunded Tickets:' : 'Cancelled Bookings:'}</span>
+                <span className="font-mono font-bold text-slate-500">
+                  {IS_MOCK_FALLBACK ? '42 (0.2%)' : adminOverview.cancelledBookings.toLocaleString()}
+                </span>
               </div>
             </div>
             <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
@@ -350,21 +376,27 @@ export const OverviewView: React.FC = () => {
                 {isAr ? 'منظمو الفعاليات' : 'Organizers & Events'}
               </span>
               <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-                148 {isAr ? 'فعالية' : 'Events'}
+                {IS_MOCK_FALLBACK ? '148' : adminOverview.eventsTotal.toLocaleString()} {isAr ? 'فعالية' : 'Events'}
               </span>
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'منظمون معتمدون:' : 'Verified Organizers:'}</span>
-                <span className="font-mono font-bold text-slate-900">312</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {IS_MOCK_FALLBACK ? '312' : adminOverview.organizers.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'فعاليات منشورة حالياً:' : 'Active Published:'}</span>
-                <span className="font-mono font-bold text-emerald-600">42</span>
+                <span className="font-mono font-bold text-emerald-600">
+                  {IS_MOCK_FALLBACK ? '42' : adminOverview.publishedEvents.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'فعاليات منتهية بنجاح:' : 'Completed Events:'}</span>
-                <span className="font-mono font-bold text-slate-900">96</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {IS_MOCK_FALLBACK ? '96' : adminOverview.completedEvents.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'فعاليات قيد المراجعة:' : 'Under Review Queue:'}</span>
@@ -384,25 +416,31 @@ export const OverviewView: React.FC = () => {
                 {isAr ? 'سوق الموردين والـ RFQ' : 'B2B Vendors & RFQ'}
               </span>
               <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                46 {isAr ? 'شركة' : 'Vendors'}
+                {IS_MOCK_FALLBACK ? '46' : adminOverview.verifiedCompanies.toLocaleString()} {isAr ? 'شركة' : 'Vendors'}
               </span>
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'طلبات عروض نشطة (RFQs):' : 'Active RFQ Requests:'}</span>
-                <span className="font-mono font-bold text-slate-900">68</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {IS_MOCK_FALLBACK ? '68' : adminOverview.openRfqs.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
-                <span>{isAr ? 'عروض أسعار مقدمة:' : 'Quotes Submitted:'}</span>
-                <span className="font-mono font-bold text-purple-600">342</span>
+                <span>{isAr ? 'طلبات عروض مرساة:' : 'Awarded RFQs:'}</span>
+                <span className="font-mono font-bold text-purple-600">
+                  {IS_MOCK_FALLBACK ? '342' : adminOverview.awardedRfqs.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'عقود تنفيذ مكتملة:' : 'Contracts Awarded:'}</span>
-                <span className="font-mono font-bold text-emerald-600">89</span>
+                <span className="font-mono font-bold text-emerald-600">
+                  {IS_MOCK_FALLBACK ? '89' : adminOverview.completedOrders.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'متوسط سرعة الرد:' : 'Avg Response SLA:'}</span>
-                <span className="font-mono font-bold text-slate-900">4.2h</span>
+                <span className="font-mono font-bold text-slate-900">{IS_MOCK_FALLBACK ? '4.2h' : '—'}</span>
               </div>
             </div>
             <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
@@ -418,20 +456,22 @@ export const OverviewView: React.FC = () => {
                 {isAr ? 'الذكاء الاصطناعي والبوابات' : 'AI & Gate Ingress'}
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                99.98% SLA
+                {IS_MOCK_FALLBACK ? '99.98% SLA' : `${adminMetrics.apiSuccessRate}% API`}
               </span>
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'استشارات الذكاء الاصطناعي:' : 'AI Suggestions Count:'}</span>
-                <span className="font-mono font-bold text-indigo-600">24,810</span>
+                <span className="font-mono font-bold text-indigo-600">
+                  {IS_MOCK_FALLBACK ? '24,810' : adminOverview.aiCalls.toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span>{isAr ? 'دقة استخراج المتطلبات:' : 'Slot Extraction Rate:'}</span>
-                <span className="font-mono font-bold text-emerald-600">94.6%</span>
+                <span className="font-mono font-bold text-emerald-600">{IS_MOCK_FALLBACK ? '94.6%' : '—'}</span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
-                <span>{isAr ? 'مسح تذاكر اليوم:' : 'Total Scans Today:'}</span>
+                <span>{isAr ? (IS_MOCK_FALLBACK ? 'مسح تذاكر اليوم:' : 'التذاكر الصادرة:') : IS_MOCK_FALLBACK ? 'Total Scans Today:' : 'Tickets Sold:'}</span>
                 <span className="font-mono font-bold text-slate-900">{adminMetrics.totalCheckinsToday.toLocaleString()}</span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
@@ -469,16 +509,29 @@ export const OverviewView: React.FC = () => {
 
           {/* Bar Chart Bars */}
           <div className="pt-6 grid grid-cols-8 gap-2 items-end h-44 border-b border-slate-100 pb-2">
-            {[
-              { m: 'Jul', u: 25, b: 18 },
-              { m: 'Aug', u: 35, b: 28 },
-              { m: 'Sep', u: 45, b: 40 },
-              { m: 'Oct', u: 58, b: 52 },
-              { m: 'Nov', u: 70, b: 65 },
-              { m: 'Dec', u: 82, b: 78 },
-              { m: 'Jan', u: 92, b: 89 },
-              { m: 'Feb', u: 100, b: 96 },
-            ].map((col) => (
+            {(IS_MOCK_FALLBACK
+              ? [
+                  { m: 'Jul', u: 25, b: 18 },
+                  { m: 'Aug', u: 35, b: 28 },
+                  { m: 'Sep', u: 45, b: 40 },
+                  { m: 'Oct', u: 58, b: 52 },
+                  { m: 'Nov', u: 70, b: 65 },
+                  { m: 'Dec', u: 82, b: 78 },
+                  { m: 'Jan', u: 92, b: 89 },
+                  { m: 'Feb', u: 100, b: 96 },
+                ]
+              : (() => {
+                  const peak = Math.max(
+                    1,
+                    ...adminOverview.recentDays.map((day) => Math.max(day.users, day.bookings))
+                  );
+                  return adminOverview.recentDays.map((day) => ({
+                    m: day.date,
+                    u: Math.round((day.users / peak) * 100),
+                    b: Math.round((day.bookings / peak) * 100),
+                  }));
+                })()
+            ).map((col) => (
               <div key={col.m} className="flex flex-col items-center gap-1.5 h-full justify-end group">
                 <div className="w-full flex items-end justify-center gap-1 h-36">
                   <div
@@ -496,7 +549,7 @@ export const OverviewView: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Baseline: Q3 2025</span>
+            <span>{IS_MOCK_FALLBACK ? 'Baseline: Q3 2025' : (isAr ? 'آخر 8 أيام من التحليلات' : 'Last 8 days from analytics')}</span>
             <button
               onClick={() => setActiveAdminTab('system-health')}
               className="text-blue-600 font-bold hover:underline flex items-center gap-1"
@@ -522,13 +575,24 @@ export const OverviewView: React.FC = () => {
           </div>
 
           <div className="space-y-3 pt-2">
-            {[
-              { name: 'Technology & AI', count: 42, color: 'bg-blue-600', percent: '38%' },
-              { name: 'Business & Finance', count: 28, color: 'bg-slate-900', percent: '25%' },
-              { name: 'Music & Concerts', count: 24, color: 'bg-purple-600', percent: '21%' },
-              { name: 'Design & Creative', count: 19, color: 'bg-pink-600', percent: '17%' },
-              { name: 'Health & Sports', count: 11, color: 'bg-emerald-600', percent: '10%' },
-            ].map((cat) => (
+            {(IS_MOCK_FALLBACK
+              ? [
+                  { name: 'Technology & AI', count: 42, color: 'bg-blue-600', percent: '38%' },
+                  { name: 'Business & Finance', count: 28, color: 'bg-slate-900', percent: '25%' },
+                  { name: 'Music & Concerts', count: 24, color: 'bg-purple-600', percent: '21%' },
+                  { name: 'Design & Creative', count: 19, color: 'bg-pink-600', percent: '17%' },
+                  { name: 'Health & Sports', count: 11, color: 'bg-emerald-600', percent: '10%' },
+                ]
+              : adminCategories
+                  .filter((cat) => cat.type === 'event')
+                  .slice(0, 6)
+                  .map((cat) => ({
+                    name: isAr ? cat.nameAr || cat.name : cat.name,
+                    count: cat.count,
+                    color: 'bg-blue-600',
+                    percent: '0%',
+                  }))
+            ).map((cat) => (
               <div key={cat.name} className="space-y-1">
                 <div className="flex justify-between text-xs font-bold">
                   <span className="text-slate-700">{cat.name}</span>

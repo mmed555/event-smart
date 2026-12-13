@@ -387,6 +387,46 @@ export interface AdminSystemHealthMetrics {
   memoryUsagePercent: number;
 }
 
+export interface AdminLiveOverview {
+  attendees: number;
+  organizers: number;
+  vendors: number;
+  ticketsSold: number;
+  grossRevenue: number;
+  cancelledBookings: number;
+  eventsTotal: number;
+  publishedEvents: number;
+  completedEvents: number;
+  pendingEvents: number;
+  verifiedCompanies: number;
+  openRfqs: number;
+  awardedRfqs: number;
+  completedOrders: number;
+  aiCalls: number;
+  bookingsTotal: number;
+  recentDays: { date: string; users: number; bookings: number }[];
+}
+
+export const EMPTY_ADMIN_LIVE_OVERVIEW: AdminLiveOverview = {
+  attendees: 0,
+  organizers: 0,
+  vendors: 0,
+  ticketsSold: 0,
+  grossRevenue: 0,
+  cancelledBookings: 0,
+  eventsTotal: 0,
+  publishedEvents: 0,
+  completedEvents: 0,
+  pendingEvents: 0,
+  verifiedCompanies: 0,
+  openRfqs: 0,
+  awardedRfqs: 0,
+  completedOrders: 0,
+  aiCalls: 0,
+  bookingsTotal: 0,
+  recentDays: [],
+};
+
 export interface AdminSystemSettings {
   mockPaymentEnabled: boolean;
   sandboxGatewayLatencyMs: number;
