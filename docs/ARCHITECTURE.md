@@ -57,7 +57,7 @@ flowchart TD
 - **ADR-0003:** [Frontend-led API and role-scoped AI](./adr/0003-frontend-led-api-and-role-scoped-ai.md)
 
 ### Integration runtime
-The web client calls `/api/v1` only. Conversational AI goes through `POST /api/v1/ai/chat`; the backend adapts that request to FastAPI `/internal/v1` and presents `reply`, `extractedSlots`, and `suggestedEventIds`. Local integration sets `VITE_ENABLE_MOCK_FALLBACK=false`. `ai-stub` is not the runtime AI server. If FastAPI is unavailable, the backend uses keyword/SQL fallback (ADR-0002).
+The web client calls `/api/v1` only. Conversational AI goes through `POST /api/v1/ai/chat`; the backend adapts that request to FastAPI `/internal/v1` and presents `reply`, `extractedSlots`, and `suggestedEventIds`. Recommendation, logistics, and vendor-match calls are adapted to the FastAPI request and response shapes before backend validation. Local integration sets `VITE_ENABLE_MOCK_FALLBACK=false`. `ai-stub` is not the runtime AI server. If FastAPI is unavailable, the backend uses keyword/SQL fallback (ADR-0002). Expired access tokens are refreshed through `POST /auth/refresh` before the session is cleared.
 
 Gap closure status: [`docs/FE-BE-AI-COMPATIBILITY.md`](./FE-BE-AI-COMPATIBILITY.md) §14.
 

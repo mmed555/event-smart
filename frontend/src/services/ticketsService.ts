@@ -70,7 +70,161 @@ function mockBookingBundle(payload: BookingPayload): { booking: Booking; tickets
   return { booking: mockBooking, tickets: mockTickets };
 }
 
+interface BookingListItem {
+  id: number | string;
+  eventId: number;
+  totalAmount: number;
+  status: string;
+  createdAt: string;
+  event?: { id: number; title: string; startAt: string; endAt?: string; format?: string } | null;
+  items?: Array<{ quantity: number; unitPrice: number; ticketTypeName?: string }>;
+}
+
+interface BookingDetail extends BookingListItem {
+  tickets?: Array<{ id: number; ticketCode: string; status: string; ticketTypeId: number }>;
+}
+
+interface TicketListItem {
+  id: number;
+  bookingId: number;
+  ticketCode: string;
+  status: string;
+  eventTitle: string;
+  eventStartAt: string;
+  ticketTypeName: string;
+  price: number;
+}
+
+function unwrapItems<T>(payload: T[] | { items?: T[] } | undefined): T[] {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.items)) return payload.items;
+  return [];
+}
+
+function mapBookingStatus(status: string): Booking['status'] {
+  const value = status.toUpperCase();
+  if (value === 'PENDING') return 'Pending';
+  if (value === 'CONFIRMED') return 'Confirmed';
+  if (value === 'COMPLETED') return 'Completed';
+  return 'Cancelled';
+}
+
+function mapTicketStatus(status: string): DigitalTicket['status'] {
+  const value = status.toUpperCase();
+  if (value === 'RESERVED') return 'Reserved';
+  if (value === 'USED') return 'Used';
+  if (value === 'CANCELLED') return 'Cancelled';
+  return 'Confirmed';
+}
+
+function dateOnly(value?: string): string {
+  if (!value) return '';
+  return value.slice(0, 10);
+}
+
+function timeOnly(value?: string): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value.slice(11, 16);
+  return parsed.toISOString().slice(11, 16);
+}
+
 export const ticketsService = {
+  async listMyWallet(attendee: { name: string; email: string }): Promise<{ bookings: Booking[]; tickets: DigitalTicket[] }> {
+    const [bookingsRes, ticketsRes] = await Promise.all([
+      apiClient.get<ApiResponse<BookingListItem[] | { items?: BookingListItem[] }>>('/bookings', {
+        params: { limit: 50, page: 1 },
+      }),
+      apiClient.get<ApiResponse<TicketListItem[] | { items?: TicketListItem[] }>>('/tickets/me', {
+        params: { limit: 50, page: 1 },
+      }),
+    ]);
+
+    const bookingRows = unwrapItems(bookingsRes.data.data);
+    const ticketRows = unwrapItems(ticketsRes.data.data);
+    const details = await Promise.all(
+      bookingRows.map(async (row) => {
+        try {
+          const detail = await apiClient.get<ApiResponse<BookingDetail>>(`/bookings/${row.id}`);
+          return detail.data.data ?? row;
+        } catch {
+          return row;
+        }
+      })
+    );
+
+    const bookings: Booking[] = details.map((row) => {
+      const quantity = row.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+      const first = row.items?.[0];
+      return {
+        id: String(row.id),
+        eventId: row.eventId,
+        eventTitle: row.event?.title || '',
+        eventDate: dateOnly(row.event?.startAt),
+        venue: '',
+        tierName: first?.ticketTypeName || '',
+        quantity,
+        unitPrice: first?.unitPrice ?? 0,
+        total: Number(row.totalAmount) || 0,
+        status: mapBookingStatus(String(row.status)),
+        createdAt: dateOnly(String(row.createdAt)),
+        attendeeName: attendee.name,
+        attendeeEmail: attendee.email,
+      };
+    });
+
+    const bookingById = new Map(details.map((row) => [String(row.id), row]));
+    const tickets: DigitalTicket[] = [];
+    for (const row of ticketRows) {
+      const booking = bookingById.get(String(row.bookingId));
+      const ticket: DigitalTicket = {
+        id: String(row.id),
+        bookingId: String(row.bookingId),
+        eventId: booking?.eventId ?? 0,
+        eventTitle: row.eventTitle,
+        eventDate: dateOnly(row.eventStartAt),
+        eventTime: timeOnly(row.eventStartAt),
+        venue: '',
+        city: '',
+        seat: '',
+        tierName: row.ticketTypeName,
+        status: mapTicketStatus(row.status),
+        qrToken: row.ticketCode,
+        ticketCode: row.ticketCode,
+        attendeeName: attendee.name,
+        gate: '',
+      };
+      if (ticket.status === 'Confirmed') {
+        try {
+          const qr = await this.getTicketQr(ticket.id);
+          ticket.qrToken = qr.token;
+          ticket.qrImageDataUrl = qr.qrImageDataUrl;
+          ticket.ticketCode = qr.ticketCode;
+        } catch {
+          // Keep the ticket visible even if the QR image is not available yet.
+        }
+      }
+      tickets.push(ticket);
+    }
+
+    return { bookings, tickets };
+  },
+
+  async getTicketQr(ticketId: string): Promise<{ ticketCode: string; token: string; qrImageDataUrl: string }> {
+    const response = await apiClient.get<ApiResponse<{ ticketCode: string; token: string; qrImageDataUrl: string }>>(
+      `/tickets/${ticketId}/qr`
+    );
+    if (response.data.success && response.data.data) return response.data.data;
+    throw new Error(response.data.error?.message || 'Failed to load ticket QR');
+  },
+
+  async cancelBooking(bookingId: string): Promise<void> {
+    const response = await apiClient.post<ApiResponse>(`/bookings/${bookingId}/cancel`);
+    if (!response.data.success) {
+      throw new Error(response.data.error?.message || 'Failed to cancel booking');
+    }
+  },
+
   /**
    * FE-shaped create+pay booking (`tierId` → ticketTypeId; returns `{ booking, tickets }`).
    */

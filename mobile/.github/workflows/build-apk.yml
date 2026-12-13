@@ -1,0 +1,101 @@
+# Builds the Android APK on GitHub's servers — no Flutter needed on your PC.
+# After a push (or "Run workflow" in the Actions tab), download the APK from
+# the run page under "Artifacts".
+#
+# One app, "Eviq" (artifact eviq-apk), in two modes with the same applicationId,
+# name and icon, so either one installs over the other:
+#   - Demo: every push, and "Run workflow" with api_base_url empty. Runs on the
+#     in-memory Mock data.
+#   - Connected: "Run workflow" with api_base_url set to the team backend
+#     (profKarim22/event-smart-backend), e.g. https://api.example.com/api/v1.
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend URL for a connected build (e.g. https://host/api/v1). Empty = demo (Mock) build."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Generates the android/ folder; existing files (our AndroidManifest) are kept.
+      - run: flutter create . --platforms android --org com.eviq
+
+      # Release builds run Android "lintVital" on every plugin; it is a code-style
+      # check, and a crash inside the lint tool itself must not block the APK.
+      - name: Skip Android lint on release
+        run: |
+          f=android/build.gradle.kts; [ -f "$f" ] || f=android/build.gradle
+          printf '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n' >> "$f"
+
+      # Connected build: same applicationId, name and icon as the demo, so it
+      # installs over the demo and replaces it. Only the backend URL differs.
+      - name: Connected build
+        if: env.API_BASE_URL != ''
+        run: |
+          case "$API_BASE_URL" in http://*|https://*) ;; *) echo "::error::api_base_url must start with http:// or https://"; exit 1;; esac
+          # Socket.IO lives on the server root, not under /api/v1.
+          root=$(printf '%s' "$API_BASE_URL" | sed -E 's#/+$##; s#/api(/v1)?$##')
+          echo "DART_DEFINES=--dart-define=API_BASE_URL=$API_BASE_URL --dart-define=SOCKET_URL=$root" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+
+      - name: Tests
+        run: flutter test --reporter expanded 2>&1 | tee test.log
+        continue-on-error: true
+
+      # Release build signed with the debug key — fine for demos and testing,
+      # not for Google Play.
+      - name: Build APK
+        run: |
+          set -o pipefail
+          # DART_DEFINES is empty for the demo build (Mock mode).
+          # shellcheck disable=SC2086
+          flutter build apk --release $DART_DEFINES 2>&1 | tee build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eviq-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      # Puts the errors on the commit page so they can be read without the logs.
+      - name: Report errors on the commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Build report"
+            echo '```'
+            grep -E "error|Error|FAILED|Exception|\[E\]|Some tests failed|tests? failed|Expected:|Actual:" test.log 2>/dev/null | cut -c1-300 | head -40 || true
+            echo '---'
+            grep -E -A3 "error:|Error:|FAILURE|What went wrong" build.log 2>/dev/null | cut -c1-300 | head -120 || true
+            echo '```'
+          } > report.md
+          if grep -qE "error|Error|FAIL|Expected" report.md; then
+            gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@report.md > /dev/null
+          fi

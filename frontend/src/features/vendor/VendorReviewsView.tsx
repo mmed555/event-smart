@@ -16,6 +16,15 @@ export const VendorReviewsView: React.FC = () => {
     return <VendorReviewsSkeleton />;
   }
 
+  const averageOf = (pick: (review: (typeof vendorReviews)[number]) => number) => {
+    if (vendorReviews.length === 0) return 0;
+    return vendorReviews.reduce((sum, review) => sum + pick(review), 0) / vendorReviews.length;
+  };
+  const qualityAvg = averageOf((review) => review.qualityRating || review.rating);
+  const punctualityAvg = averageOf((review) => review.punctualityRating || review.rating);
+  const communicationAvg = averageOf((review) => review.communicationRating || review.rating);
+  const valueAvg = averageOf((review) => review.valueRating || review.rating);
+
   const handleSendReply = (reviewId: string) => {
     if (!replyText.trim()) return;
     replyToVendorReview(reviewId, replyText.trim());
@@ -48,9 +57,9 @@ export const VendorReviewsView: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               {isAr ? 'جودة التجهيزات' : 'Service Quality'}
             </span>
-            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">5.0 / 5.0</span>
+            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">{qualityAvg.toFixed(1)} / 5.0</span>
             <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-              <div className="bg-emerald-500 h-1.5 rounded-full w-full" />
+              <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, qualityAvg * 20)}%` }} />
             </div>
           </div>
 
@@ -58,9 +67,9 @@ export const VendorReviewsView: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               {isAr ? 'الالتزام بالمواعيد' : 'Punctuality'}
             </span>
-            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">4.9 / 5.0</span>
+            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">{punctualityAvg.toFixed(1)} / 5.0</span>
             <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-              <div className="bg-blue-500 h-1.5 rounded-full w-[98%]" />
+              <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, punctualityAvg * 20)}%` }} />
             </div>
           </div>
 
@@ -68,9 +77,9 @@ export const VendorReviewsView: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               {isAr ? 'التواصل والاحترافية' : 'Communication'}
             </span>
-            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">5.0 / 5.0</span>
+            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">{communicationAvg.toFixed(1)} / 5.0</span>
             <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-              <div className="bg-indigo-500 h-1.5 rounded-full w-full" />
+              <div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, communicationAvg * 20)}%` }} />
             </div>
           </div>
 
@@ -78,9 +87,9 @@ export const VendorReviewsView: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               {isAr ? 'القيمة مقابل السعر' : 'Value for Money'}
             </span>
-            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">4.8 / 5.0</span>
+            <span className="text-xl font-black text-slate-900 mt-1 block font-mono">{valueAvg.toFixed(1)} / 5.0</span>
             <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2">
-              <div className="bg-amber-500 h-1.5 rounded-full w-[96%]" />
+              <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, valueAvg * 20)}%` }} />
             </div>
           </div>
         </div>

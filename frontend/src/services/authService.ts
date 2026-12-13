@@ -115,7 +115,10 @@ export const authService = {
    */
   async logout(): Promise<void> {
     try {
-      await apiClient.post('/auth/logout');
+      const refreshToken = localStorage.getItem('eviq-refresh-token');
+      if (refreshToken) {
+        await apiClient.post('/auth/logout', { refreshToken });
+      }
     } catch {
       // Ignore network errors on logout
     } finally {
@@ -144,7 +147,17 @@ export const authService = {
    */
   async verifyEmailOtp(code: string): Promise<boolean> {
     try {
-      const res = await apiClient.post<ApiResponse>('/auth/verify-email', { code });
+      const res = await apiClient.post<ApiResponse>('/auth/verify-email', { code, token: code });
+      return !!res.data.success;
+    } catch (error) {
+      if (IS_MOCK_FALLBACK) return true;
+      throw error;
+    }
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<boolean> {
+    try {
+      const res = await apiClient.post<ApiResponse>('/auth/reset-password', { token, newPassword });
       return !!res.data.success;
     } catch (error) {
       if (IS_MOCK_FALLBACK) return true;

@@ -50,6 +50,13 @@ import {
 } from '../services/organizerMarketplaceService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
+import { accountService, getAccountApiErrorMessage } from '../services/accountService';
+import {
+  organizerOpsService,
+  type OrganizerBookingRow,
+} from '../services/organizerOpsService';
+import { getVendorDashboard } from '../services/vendorDashboard';
+import { joinGateRoom, leaveGateRoom, onAttendanceUpdate } from '../services/socketService';
 import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
 import {
   INITIAL_ADMIN_USERS,
@@ -153,7 +160,19 @@ interface AppContextType {
   go: (screen: ScreenId, params?: ScreenParams) => void;
   setRole: (role: Role) => void;
   setCurrentUser: (user: UserProfile | null) => void;
-  updateUserProfile: (updates: Partial<UserProfile>) => void;
+  updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  cancelBooking: (bookingId: string) => Promise<void>;
+  loadTicketQr: (ticketId: string) => Promise<void>;
+  organizerBookings: OrganizerBookingRow[];
+  exportOrganizerBookings: () => Promise<void>;
+  eventCategories: Array<{ id: number; name: string; nameAr: string; slug: string }>;
+  vendorDashboard: {
+    winRate: number;
+    completedRevenue: number;
+    completedOrders: number;
+    reviewsCount: number;
+  } | null;
   /** Apply a live (or mock) auth session from authService. */
   login: (user: UserProfile) => void;
   logout: () => void;
@@ -323,7 +342,9 @@ export const screenToPath = (s: ScreenId, params: ScreenParams = {}): string => 
     case 'reset-password':
       return '/reset-password';
     case 'verify-email':
-      return '/verify-email';
+      return params.email
+        ? `/verify-email?email=${encodeURIComponent(String(params.email))}`
+        : '/verify-email';
     case 'help':
       return '/help';
     case 'terms':
@@ -442,13 +463,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   }, []);
 
-  const updateUserProfile = (updates: Partial<UserProfile>) => {
-    setCurrentUser((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, ...updates };
+  const updateUserProfile = async (updates: Partial<UserProfile>) => {
+    if (!currentUser) return;
+    if (IS_MOCK_FALLBACK) {
+      const updated = { ...currentUser, ...updates };
+      setCurrentUser(updated);
       localStorage.setItem('eviq-user-profile', JSON.stringify(updated));
-      return updated;
-    });
+      return;
+    }
+    try {
+      const saved = await accountService.updateMe(updates, currentUser);
+      const merged = { ...saved, avatar: updates.avatar ?? saved.avatar };
+      setCurrentUser(merged);
+      localStorage.setItem('eviq-user-profile', JSON.stringify(merged));
+    } catch (error) {
+      showToast(getAccountApiErrorMessage(error, 'Failed to save profile'), 'err');
+      throw error;
+    }
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (IS_MOCK_FALLBACK) return;
+    await accountService.changePassword(currentPassword, newPassword);
   };
 
   const login = (user: UserProfile) => {
@@ -470,6 +506,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [favs, setFavs] = useState<number[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [eventCategories, setEventCategories] = useState<
+    Array<{ id: number; name: string; nameAr: string; slug: string }>
+  >([]);
+  const [organizerBookings, setOrganizerBookings] = useState<OrganizerBookingRow[]>([]);
+  const [vendorDashboard, setVendorDashboard] = useState<{
+    winRate: number;
+    completedRevenue: number;
+    completedOrders: number;
+    reviewsCount: number;
+  } | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -534,16 +580,169 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const categories = await accountService.listCategories();
+        if (!cancelled) setEventCategories(categories);
+      } catch {
+        if (!cancelled) setEventCategories([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser || !getAccessToken() || IS_MOCK_FALLBACK) {
+      if (!currentUser) {
+        setFavs([]);
+        setNotifications([]);
+        setBookings([]);
+        setTickets([]);
+      }
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const profile = await accountService.getMe(currentUser);
+        if (!cancelled) {
+          setCurrentUser(profile);
+          localStorage.setItem('eviq-user-profile', JSON.stringify(profile));
+        }
+      } catch {
+        // Keep the session profile if /users/me is unavailable.
+      }
+      if (currentUser.role === 'attendee') {
+        try {
+          const ids = await accountService.listFavoriteIds();
+          if (!cancelled) setFavs(ids);
+        } catch {
+          if (!cancelled) setFavs([]);
+        }
+        try {
+          const wallet = await ticketsService.listMyWallet({
+            name: currentUser.name,
+            email: currentUser.email,
+          });
+          if (!cancelled) {
+            setBookings(wallet.bookings);
+            setTickets(wallet.tickets);
+          }
+        } catch {
+          if (!cancelled) {
+            setBookings([]);
+            setTickets([]);
+          }
+        }
+        try {
+          const recommended = await (await import('../services/aiService')).aiService.getRecommendations();
+          if (!cancelled && recommended.length > 0) {
+            setEvents((prev) =>
+              prev.map((event) => {
+                const match = recommended.find((item) => item.id === event.id);
+                return match ? { ...event, match: match.score } : event;
+              })
+            );
+          }
+        } catch {
+          // Recommendations stay unset when the advisory endpoint is unavailable.
+        }
+      }
+      try {
+        const notes = await accountService.listNotifications(currentUser.role);
+        if (!cancelled) setNotifications(notes);
+      } catch {
+        if (!cancelled) setNotifications([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.role]);
+
+  const cancelBooking = async (bookingId: string) => {
+    try {
+      await ticketsService.cancelBooking(bookingId);
+      setBookings((prev) => prev.map((booking) => (booking.id === bookingId ? { ...booking, status: 'Cancelled' } : booking)));
+      setTickets((prev) =>
+        prev.map((ticket) => (ticket.bookingId === bookingId ? { ...ticket, status: 'Cancelled' } : ticket))
+      );
+      showToast('تم إلغاء الحجز', 'ok');
+    } catch (error) {
+      showToast(getTicketsApiErrorMessage(error, 'Failed to cancel booking'), 'err');
+    }
+  };
+
+  const loadTicketQr = async (ticketId: string) => {
+    try {
+      const qr = await ticketsService.getTicketQr(ticketId);
+      setTickets((prev) =>
+        prev.map((ticket) =>
+          ticket.id === ticketId
+            ? { ...ticket, qrToken: qr.token, qrImageDataUrl: qr.qrImageDataUrl, ticketCode: qr.ticketCode }
+            : ticket
+        )
+      );
+    } catch {
+      // Modal still shows the stored ticket code if QR fetch fails.
+    }
+  };
+
+  const exportOrganizerBookings = async () => {
+    try {
+      const chunks: string[] = [];
+      for (const event of organizerEvents) {
+        const csv = await organizerOpsService.exportEventBookingsCsv(event.id);
+        if (csv) chunks.push(csv);
+      }
+      const blob = new Blob([chunks.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'organizer-bookings.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      showToast(getEventsApiErrorMessage(error, 'Failed to export bookings'), 'err');
+    }
+  };
+
   const toggleFav = (eventId: number) => {
+    const exists = favs.includes(eventId);
+    if (!IS_MOCK_FALLBACK) {
+      if (!getAccessToken()) {
+        showToast('يلزم تسجيل الدخول لحفظ المفضلة', 'err');
+        go('auth');
+        return;
+      }
+      void (async () => {
+        try {
+          if (exists) {
+            await accountService.removeFavorite(eventId);
+            setFavs((prev) => prev.filter((id) => id !== eventId));
+            showToast('Event removed from saved favorites', 'info');
+          } else {
+            await accountService.addFavorite(eventId);
+            setFavs((prev) => (prev.includes(eventId) ? prev : [...prev, eventId]));
+            showToast('Event saved to favorites', 'ok');
+          }
+        } catch (error) {
+          showToast(getAccountApiErrorMessage(error, 'Failed to update favorites'), 'err');
+        }
+      })();
+      return;
+    }
     setFavs((prev) => {
-      const exists = prev.includes(eventId);
       if (exists) {
         showToast('Event removed from saved favorites', 'info');
         return prev.filter((id) => id !== eventId);
-      } else {
-        showToast('Event saved to favorites', 'ok');
-        return [...prev, eventId];
       }
+      showToast('Event saved to favorites', 'ok');
+      return [...prev, eventId];
     });
   };
 
@@ -732,7 +931,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeOrganizerTab, setActiveOrganizerTabState] = useState<OrganizerTab>(initialInfo.orgTab || 'overview');
   const [organizerProfile, setOrganizerProfile] = useState<OrganizerProfile>(DEFAULT_ORGANIZER_PROFILE);
   const [organizerEvents, setOrganizerEvents] = useState<EventItem[]>(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
-  const [gateScans, setGateScans] = useState<GateScanRecord[]>(INITIAL_GATE_SCANS);
+  const [gateScans, setGateScans] = useState<GateScanRecord[]>(IS_MOCK_FALLBACK ? INITIAL_GATE_SCANS : []);
   const [gateOpen, setGateOpen] = useState<boolean>(true);
   const [organizerRfqs, setOrganizerRfqs] = useState<OrganizerRFQPayload[]>(
     IS_MOCK_FALLBACK ? INITIAL_ORGANIZER_RFQS : []
@@ -750,6 +949,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const remote = await eventsService.getMyEvents({ limit: 50 });
       setOrganizerEvents(remote);
+      if (remote.length > 0) {
+        setSelectedCommandCenterEventId((current) =>
+          remote.some((event) => event.id === current) ? current : remote[0].id
+        );
+      }
+      if (!IS_MOCK_FALLBACK) {
+        const bookingRows: OrganizerBookingRow[] = [];
+        const scans: GateScanRecord[] = [];
+        for (const event of remote) {
+          try {
+            bookingRows.push(...(await organizerOpsService.listEventBookings(event.id, event.title)));
+          } catch {
+            // Event may not expose bookings until it has sales.
+          }
+          try {
+            scans.push(...(await organizerOpsService.listEventCheckins(event.id, event.title)));
+          } catch {
+            // Check-in history is optional when the organizer cannot view a draft.
+          }
+        }
+        setOrganizerBookings(bookingRows);
+        setGateScans(scans);
+      }
       setEvents((prev) => {
         const byId = new Map(prev.map((e) => [e.id, e]));
         for (const item of remote) {
@@ -806,6 +1028,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     void refreshOrganizerEvents();
     void refreshOrganizerMarketplace();
+    const eventIds = organizerEvents.map((event) => event.id);
+    eventIds.forEach((id) => joinGateRoom(id));
+    const unsubscribe = onAttendanceUpdate((update) => {
+      setGateScans((prev) => [
+        {
+          id: `live-${update.ticketId}-${update.timestamp}`,
+          ticketId: update.ticketId,
+          attendeeName: update.attendeeName,
+          eventTitle: organizerEvents.find((event) => event.id === update.eventId)?.title || 'Gate',
+          tier: '',
+          timestamp: new Date(update.timestamp).toLocaleTimeString(),
+          status: 'ADMIT',
+          gateName: 'Gate',
+        },
+        ...prev,
+      ]);
+    });
+    return () => {
+      unsubscribe();
+      eventIds.forEach((id) => leaveGateRoom(id));
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on auth identity only
   }, [currentUser?.id, currentUser?.role]);
 
@@ -1282,6 +1525,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'vendor' || IS_MOCK_FALLBACK) return;
     void refreshVendorPortal();
+    void getVendorDashboard()
+      .then((snapshot) => {
+        setVendorDashboard({
+          winRate: snapshot.winRate,
+          completedRevenue: snapshot.completedRevenue,
+          completedOrders: snapshot.completedOrders,
+          reviewsCount: snapshot.reviewsCount,
+        });
+        setVendorProfile((prev) => ({
+          ...prev,
+          totalEarnings: snapshot.completedRevenue,
+          activeOrdersCount: snapshot.activeOrders,
+          completedOrdersCount: snapshot.completedOrders,
+          averageRating: snapshot.ratingAverage ?? prev.averageRating,
+          totalReviews: snapshot.reviewsCount,
+        }));
+      })
+      .catch(() => setVendorDashboard(null));
   }, [currentUser?.id, currentUser?.role, refreshVendorPortal]);
 
   const setActiveVendorTab = (tab: VendorTab, params?: Record<string, unknown>) => {
@@ -1298,6 +1559,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateVendorProfile = (updates: Partial<VendorCompanyProfile>) => {
     setVendorProfile((prev) => ({ ...prev, ...updates }));
+    if (!IS_MOCK_FALLBACK && currentUser) {
+      void accountService
+        .updateMe(
+          {
+            name: currentUser.name,
+            phone: updates.phone,
+            company: updates.name,
+            city: updates.address,
+          },
+          currentUser
+        )
+        .then(() => showToast('تم حفظ تحديثات الملف التعريفي للشركة', 'ok'))
+        .catch((error) => showToast(getAccountApiErrorMessage(error, 'Failed to save company profile'), 'err'));
+      return;
+    }
     showToast('تم حفظ تحديثات الملف التعريفي للشركة', 'ok');
   };
 
@@ -1538,7 +1814,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateVendorPayoutSettings = (settings: Partial<VendorPayoutSettings>) => {
     setVendorPayoutSettings((prev) => ({ ...prev, ...settings }));
-    showToast('تم حفظ إعدادات الحساب البنكي والتحويلات', 'ok');
+    showToast(
+      IS_MOCK_FALLBACK
+        ? 'تم حفظ إعدادات الحساب البنكي والتحويلات'
+        : 'لا يوجد مخزن لإعدادات التحويل في الخادم. لن تُحفظ هذه القيم كبيانات حقيقية.',
+      IS_MOCK_FALLBACK ? 'ok' : 'info'
+    );
   };
 
   // --------------------------------------------------------------------------
@@ -1555,6 +1836,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateOrganizerProfile = (updates: Partial<OrganizerProfile>) => {
     setOrganizerProfile((prev) => ({ ...prev, ...updates }));
+    if (!IS_MOCK_FALLBACK && currentUser) {
+      void accountService
+        .updateMe(
+          {
+            name: updates.name || currentUser.name,
+            phone: updates.phone,
+            company: updates.organization,
+          },
+          currentUser
+        )
+        .then(() => showToast('تم تحديث الملف التعريفي للمنظم بنجاح', 'ok'))
+        .catch((error) => showToast(getAccountApiErrorMessage(error, 'Failed to save organizer profile'), 'err'));
+      return;
+    }
     showToast('تم تحديث الملف التعريفي للمنظم بنجاح', 'ok');
   };
 
@@ -1979,35 +2274,170 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const applyEventPatch = (eventId: number, patch: Partial<EventItem>) => {
+    setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...patch } : e)));
+    setOrganizerEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...patch } : e)));
+  };
+
   const updateEventTiers = (eventId: number, tiers: TicketTier[]) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, tiers } : e))
-    );
-    showToast('تم تحديث فئات وأسعار التذاكر بنجاح', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      applyEventPatch(eventId, { tiers });
+      showToast('تم تحديث فئات وأسعار التذاكر بنجاح', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        const current =
+          organizerEvents.find((e) => e.id === eventId)?.tiers ||
+          events.find((e) => e.id === eventId)?.tiers ||
+          [];
+        const nextIds = new Set(tiers.map((tier) => tier.id));
+        for (const tier of current) {
+          if (!nextIds.has(tier.id) && /^\d+$/.test(tier.id)) {
+            await eventsService.deleteTicketType(eventId, tier.id);
+          }
+        }
+        for (const tier of tiers) {
+          if (/^\d+$/.test(tier.id)) {
+            await eventsService.updateTicketType(eventId, tier.id, {
+              name: tier.name,
+              price: tier.price,
+              capacity: tier.capacity,
+            });
+          } else {
+            await eventsService.createTicketType(eventId, {
+              name: tier.name,
+              price: tier.price,
+              capacity: tier.capacity,
+            });
+          }
+        }
+        await refreshOrganizerEvents();
+        showToast('تم تحديث فئات وأسعار التذاكر بنجاح', 'ok');
+      } catch (error) {
+        showToast(getEventsApiErrorMessage(error, 'Failed to update ticket types'), 'err');
+      }
+    })();
   };
 
   const updateEventAgenda = (eventId: number, agenda: AgendaItem[]) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, agenda } : e))
-    );
-    showToast('تم تحديث جدول الأعمال بنجاح', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      applyEventPatch(eventId, { agenda });
+      showToast('تم تحديث جدول الأعمال بنجاح', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        const currentEvent =
+          organizerEvents.find((e) => e.id === eventId) || events.find((e) => e.id === eventId);
+        const current = currentEvent?.agenda || [];
+        const nextIds = new Set(agenda.map((item) => item.id));
+        for (const item of current) {
+          if (!nextIds.has(item.id) && /^\d+$/.test(item.id)) {
+            await eventsService.deleteSchedule(eventId, item.id);
+          }
+        }
+        const eventDate = currentEvent?.date || new Date().toISOString().slice(0, 10);
+        for (const item of agenda) {
+          const payload = (await import('../services/eventsService')).agendaItemToSchedulePayload(eventDate, item);
+          if (!payload) continue;
+          if (/^\d+$/.test(item.id)) {
+            await eventsService.updateSchedule(eventId, item.id, payload);
+          } else {
+            await eventsService.createSchedule(eventId, payload);
+          }
+        }
+        await refreshOrganizerEvents();
+        showToast('تم تحديث جدول الأعمال بنجاح', 'ok');
+      } catch (error) {
+        showToast(getEventsApiErrorMessage(error, 'Failed to update agenda'), 'err');
+      }
+    })();
   };
 
   const updateEventSpeakers = (eventId: number, speakers: Speaker[]) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, speakers } : e))
-    );
-    showToast('تم تحديث قائمة المتحدثين بنجاح', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      applyEventPatch(eventId, { speakers });
+      showToast('تم تحديث قائمة المتحدثين بنجاح', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        const current =
+          organizerEvents.find((e) => e.id === eventId)?.speakers ||
+          events.find((e) => e.id === eventId)?.speakers ||
+          [];
+        const nextIds = new Set(speakers.map((speaker) => speaker.id));
+        for (const speaker of current) {
+          if (!nextIds.has(speaker.id) && /^\d+$/.test(speaker.id)) {
+            await eventsService.unlinkSpeaker(eventId, speaker.id);
+          }
+        }
+        for (const speaker of speakers) {
+          if (/^\d+$/.test(speaker.id)) continue;
+          const speakerId = await eventsService.createSpeaker({
+            name: speaker.name,
+            bio: speaker.bio,
+            photoPath: speaker.avatar || undefined,
+            linkedinUrl: speaker.linkedin,
+          });
+          await eventsService.linkSpeaker(eventId, speakerId);
+        }
+        await refreshOrganizerEvents();
+        showToast('تم تحديث قائمة المتحدثين بنجاح', 'ok');
+      } catch (error) {
+        showToast(getEventsApiErrorMessage(error, 'Failed to update speakers'), 'err');
+      }
+    })();
   };
 
   const updateEventSponsors = (eventId: number, sponsors: Sponsor[]) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === eventId ? { ...e, sponsors } : e))
-    );
-    showToast('تم تحديث الرعاة والشركاء بنجاح', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      applyEventPatch(eventId, { sponsors });
+      showToast('تم تحديث الرعاة والشركاء بنجاح', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        const current =
+          organizerEvents.find((e) => e.id === eventId)?.sponsors ||
+          events.find((e) => e.id === eventId)?.sponsors ||
+          [];
+        const nextIds = new Set(sponsors.map((sponsor) => sponsor.id));
+        for (const sponsor of current) {
+          if (!nextIds.has(sponsor.id) && /^\d+$/.test(sponsor.id)) {
+            await eventsService.deleteSponsor(eventId, sponsor.id);
+          }
+        }
+        for (const sponsor of sponsors) {
+          if (/^\d+$/.test(sponsor.id)) continue;
+          await eventsService.createSponsor(eventId, {
+            name: sponsor.name,
+            logoPath: sponsor.logo || undefined,
+            tier: sponsor.tier,
+          });
+        }
+        await refreshOrganizerEvents();
+        showToast('تم تحديث الرعاة والشركاء بنجاح', 'ok');
+      } catch (error) {
+        showToast(getEventsApiErrorMessage(error, 'Failed to update sponsors'), 'err');
+      }
+    })();
   };
 
   const markAllNotificationsRead = () => {
+    if (!IS_MOCK_FALLBACK) {
+      void accountService
+        .markAllNotificationsRead()
+        .then(() => {
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          showToast('All notifications marked as read', 'info');
+        })
+        .catch((error) => {
+          showToast(getAccountApiErrorMessage(error, 'Failed to mark notifications as read'), 'err');
+        });
+      return;
+    }
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     showToast('All notifications marked as read', 'info');
   };
@@ -2019,7 +2449,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEvents(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
     setOrganizerEvents(IS_MOCK_FALLBACK ? INITIAL_EVENTS : []);
     setOrganizerProfile(DEFAULT_ORGANIZER_PROFILE);
-    setFavs([1, 2]);
+    setFavs(IS_MOCK_FALLBACK ? [1, 2] : []);
     sessionStorage.removeItem('eviq-screen');
     go('landing');
     showToast('Demo data reset to initial state', 'info');
@@ -2046,6 +2476,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setRole,
         setCurrentUser,
         updateUserProfile,
+        changePassword,
+        cancelBooking,
+        loadTicketQr,
+        organizerBookings,
+        exportOrganizerBookings,
+        eventCategories,
+        vendorDashboard,
         login,
         logout,
         toggleFav,

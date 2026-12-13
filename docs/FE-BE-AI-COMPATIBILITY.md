@@ -481,7 +481,7 @@ reply, slots, intent (SEARCH|SMALLTALK|UNKNOWN)
 | FE-BE-02 | Closed | `auth.presenter.ts` يعيد الدور بحروف صغيرة: `attendee` \| `organizer` \| `vendor` \| `admin`. |
 | FE-BE-03 | Closed | `user.id` يُقدَّم كنص. |
 | FE-BE-04 | Closed | `POST /auth/verify-email` يقبل `{ code }` و`{ token }`. |
-| FE-BE-05 | Open | الواجهة لا تستدعي `POST /auth/refresh`. عند 401 تُمسح الجلسة ويُطلب تسجيل الدخول من جديد. |
+| FE-BE-05 | Closed | عند 401، عدا مسارات الدخول والتسجيل والاستعادة، تستدعي الواجهة `POST /auth/refresh` وتعيد الطلب مرة واحدة. فشل التجديد يمسح الجلسة. تسجيل الخروج يرسل `{ refreshToken }`. |
 | FE-BE-06 | Closed | حالات العرض Title-Case على حدود HTTP؛ التخزين يبقى `SCREAMING_SNAKE`. |
 | FE-BE-07 | Closed | صيغة الفعالية تُحوَّل عند حد العرض (`In-Person` مقابل `IN_PERSON`). |
 | FE-BE-08 | Closed | قوائم وتفاصيل الفعاليات تُقدَّم بشكل `EventItem`. |
@@ -493,9 +493,9 @@ reply, slots, intent (SEARCH|SMALLTALK|UNKNOWN)
 | FE-BE-14 | Closed | الخادم يثبّت `/realtime` و`/socket.io`. العميل يرسل JWT في `auth.token`. |
 | FE-BE-15 | Closed | `join_gate_room` / `leave_gate_room` أسماء بديلة لنفس صلاحيات `join_event` / `leave_event`. |
 | FE-BE-16 | Closed | `attendance_update` يتضمن `admittedCount` مساويًا لـ `checkedInCount` مع الحقول الاختيارية للعرض. |
-| FE-BE-17 | Closed | بوابات المنظم والمورد والإدارة الحرجة تقرأ API الحي عند `VITE_ENABLE_MOCK_FALLBACK=false`. صور وأفاتار العرض، وإعدادات الأدمن بلا مخزن، وسجل البث داخل الجلسة تبقى محلية. |
+| FE-BE-17 | Closed | بوابات المنظم والمورد والإدارة الحرجة تقرأ API الحي عند `VITE_ENABLE_MOCK_FALLBACK=false`. المحفظة والمفضلة والإشعارات والملف الشخصي وتفاصيل الفعالية تُحمَّل من الخادم. صورة التذكرة المعروضة هي `qrImageDataUrl` الصادرة من `GET /tickets/:id/qr`. إعدادات الأدمن بلا مخزن، وإعدادات تحويل المورد بلا واجهة حفظ، وسجل البث داخل الجلسة تبقى غير محفوظة على الخادم ولا تُعرض كبيانات تجريبية. |
 | FE-BE-18 | Closed | `frontend/.env.example` يضبط `VITE_ENABLE_MOCK_FALLBACK=false` للتكامل. إذا غاب المتغير يبقى المسار الاحتياطي مفعّلًا لأن الشرط هو `!== 'false'`. |
-| BE-AI-01 | Closed | الباك يحوّل عقده الداخلي إلى صيغة FastAPI عبر `ai.fastapi.adapter.ts`. |
+| BE-AI-01 | Closed | الباك يحوّل عقده الداخلي إلى صيغة FastAPI عبر `ai.fastapi.adapter.ts` للمحادثة والتوصية والتجهيزات ومطابقة الموردين. |
 | BE-AI-02 | Closed | استجابة FastAPI (`reply_text`, `extracted_slots`) تُحوَّل قبل التحقق والبحث. |
 | BE-AI-03 | Closed | أسماء الـ slots تُطبَّع عند المحوّل ثم تُقدَّم للواجهة. |
 | BE-AI-04 | Closed | الافتراضي `AI_SERVICE_URL=http://localhost:8000/internal/v1` و`AI_ENABLED=true`. `npm run ai:stub` للاختبار فقط. |

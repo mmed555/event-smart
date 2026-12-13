@@ -25,7 +25,7 @@ interface AIChatContextType {
 const AIChatContext = createContext<AIChatContextType | null>(null);
 
 export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { events } = useApp();
+  useApp();
   const { language } = useI18n();
 
   const [isFloatingOpen, setIsFloatingOpen] = useState(false);
@@ -142,10 +142,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       };
       setExtractedSlots(newSlots);
 
-      const suggested =
-        response.suggestedEventIds && response.suggestedEventIds.length > 0
-          ? response.suggestedEventIds
-          : events.slice(0, 2).map((e) => e.id);
+      const suggested = response.suggestedEventIds ?? [];
 
       const aiResponse: AIChatMessage = {
         id: `ai-${Date.now() + 1}`,

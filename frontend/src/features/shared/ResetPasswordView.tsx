@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { authService, getApiErrorMessage } from '../../services/authService';
 import { useI18n } from '../../i18n';
 import { AuthCardSkeleton } from '../../components/ui/skeleton';
 import { Lock, Eye, EyeOff, Check, X, ShieldCheck, Sparkles, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -10,8 +11,10 @@ export const ResetPasswordView: React.FC = () => {
   const { isLoading: isSkeletonPreview, showToast } = useApp();
   const { language } = useI18n();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isAr = language === 'ar';
 
+  const [resetToken, setResetToken] = useState(searchParams.get('token') || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -34,9 +37,14 @@ export const ResetPasswordView: React.FC = () => {
   const strengthTier =
     criteriaCount <= 2 ? 'weak' : criteriaCount <= 4 ? 'medium' : 'strong';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!resetToken.trim()) {
+      setError(isAr ? 'أدخل رمز الاستعادة المرسل إلى بريدك' : 'Enter the reset token sent to your email');
+      return;
+    }
 
     if (criteriaCount < 4) {
       setError(isAr ? 'يرجى استيفاء شروط قوة كلمة المرور' : 'Password does not meet required strength');
@@ -49,14 +57,18 @@ export const ResetPasswordView: React.FC = () => {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await authService.resetPassword(resetToken.trim(), password);
       showToast(
         isAr ? 'تم تغيير كلمة المرور بنجاح! يمكنك الآن تسجيل الدخول' : 'Password reset successfully! You can now sign in',
         'ok'
       );
       navigate('/auth');
-    }, 800);
+    } catch (err) {
+      setError(getApiErrorMessage(err, isAr ? 'تعذر تعيين كلمة المرور' : 'Could not reset the password'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -82,6 +94,19 @@ export const ResetPasswordView: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              {isAr ? 'رمز الاستعادة' : 'Reset token'}
+            </label>
+            <input
+              type="text"
+              value={resetToken}
+              onChange={(e) => setResetToken(e.target.value)}
+              placeholder={isAr ? 'الرمز المرسل إلى بريدك' : 'Token from your email'}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:border-indigo-500 focus:outline-hidden"
+              dir="ltr"
+            />
+          </div>
           {/* New Password */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">

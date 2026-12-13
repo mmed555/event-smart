@@ -21,6 +21,7 @@ import clsx from 'clsx';
 export const EventCommandCenterView: React.FC = () => {
   const {
     events,
+    organizerEvents,
     selectedCommandCenterEventId,
     setSelectedCommandCenterEventId,
     updateEventTiers,
@@ -38,7 +39,11 @@ export const EventCommandCenterView: React.FC = () => {
   >('overview');
 
   const currentEvent =
-    events.find((e) => e.id === selectedCommandCenterEventId) || events[0] || null;
+    organizerEvents.find((e) => e.id === selectedCommandCenterEventId) ||
+    events.find((e) => e.id === selectedCommandCenterEventId) ||
+    organizerEvents[0] ||
+    events[0] ||
+    null;
 
   if (!currentEvent) {
     return (

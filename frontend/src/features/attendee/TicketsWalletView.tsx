@@ -24,7 +24,7 @@ import clsx from 'clsx';
 type TabType = 'all' | 'past' | 'upcoming';
 
 export const TicketsWalletView: React.FC = () => {
-  const { bookings, tickets, events, payBooking, go, showToast, isLoading } = useApp();
+  const { bookings, tickets, events, payBooking, go, showToast, isLoading, cancelBooking, loadTicketQr } = useApp();
   const { t, language } = useI18n();
 
   const [activeTab, setActiveTab] = useState<TabType>('upcoming');
@@ -69,6 +69,14 @@ export const TicketsWalletView: React.FC = () => {
   };
 
   // Close modal on Escape and prevent body scrolling
+  useEffect(() => {
+    if (!selectedTicketModal) return;
+    const fresh = tickets.find((ticket) => ticket.id === selectedTicketModal.id);
+    if (fresh && fresh.qrImageDataUrl !== selectedTicketModal.qrImageDataUrl) {
+      setSelectedTicketModal(fresh);
+    }
+  }, [tickets, selectedTicketModal]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -274,6 +282,16 @@ export const TicketsWalletView: React.FC = () => {
                       )}
                     </div>
 
+                    {(isConfirmed || isPending) && (
+                      <button
+                        type="button"
+                        onClick={() => void cancelBooking(booking.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 transition-all"
+                      >
+                        {language === 'ar' ? 'إلغاء الحجز' : 'Cancel booking'}
+                      </button>
+                    )}
+
                     {/* Pay Now Button (if pending) */}
                     {isPending && (
                       <button
@@ -351,7 +369,14 @@ export const TicketsWalletView: React.FC = () => {
                             {isTicketConfirmed ? (
                               <button
                                 type="button"
-                                onClick={() => setSelectedTicketModal(tkt)}
+                                onClick={() => {
+                                  setSelectedTicketModal(tkt);
+                                  void loadTicketQr(tkt.id).then(() => {
+                                    setSelectedTicketModal((current) =>
+                                      current?.id === tkt.id ? { ...current } : current
+                                    );
+                                  });
+                                }}
                                 title={t('View QR Code')}
                                 className="size-10 sm:size-11 rounded-xl bg-[#0F172A] hover:bg-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-sm transition-all hover:scale-105 active:scale-95"
                               >
@@ -445,7 +470,17 @@ export const TicketsWalletView: React.FC = () => {
             <div className="p-4 sm:p-5 bg-white flex flex-col items-center text-center overflow-y-auto">
               {/* QR Code View */}
               <div className="p-2.5 rounded-2xl border border-slate-200 bg-white shadow-soft">
-                <QRCodeView token={selectedTicketModal.qrToken} size={170} />
+                {selectedTicketModal.qrImageDataUrl ? (
+                  <img
+                    src={selectedTicketModal.qrImageDataUrl}
+                    alt={t('Cryptographic Token ID')}
+                    width={170}
+                    height={170}
+                    className="size-[170px]"
+                  />
+                ) : (
+                  <QRCodeView token={selectedTicketModal.qrToken} size={170} />
+                )}
               </div>
 
               {/* Cryptographic Token */}

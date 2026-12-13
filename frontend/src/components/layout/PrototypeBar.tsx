@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useApp, ScreenId } from '../../context/AppContext';
 import { VendorTab, OrganizerTab } from '../../types';
@@ -34,6 +34,33 @@ export const PrototypeBar: React.FC = () => {
   } = useApp();
   const { language, toggleLanguage } = useI18n();
   const location = useLocation();
+  const barRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!SHOW_PROTOTYPE_BAR) {
+      root.style.setProperty('--app-sticky-top', '0px');
+      return;
+    }
+
+    const node = barRef.current;
+    if (!node) {
+      root.style.setProperty('--app-sticky-top', '0px');
+      return;
+    }
+
+    const syncHeight = () => {
+      root.style.setProperty('--app-sticky-top', `${node.getBoundingClientRect().height}px`);
+    };
+
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.style.setProperty('--app-sticky-top', '0px');
+    };
+  }, [language, screen, location.pathname, activeVendorTab, activeOrganizerTab]);
 
   // إخفاء الشريط عند تعطيل المفتاح
   if (!SHOW_PROTOTYPE_BAR) {
@@ -139,7 +166,7 @@ export const PrototypeBar: React.FC = () => {
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
+    <header ref={barRef} className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
       <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 flex items-center justify-between py-2 text-xs">
         {/* Left: Brand & Role Switcher */}
         <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
