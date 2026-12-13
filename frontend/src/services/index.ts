@@ -4,5 +4,6 @@ export * from './authService';
 export * from './eventsService';
 export * from './adminService';
 export * from './vendorService';
+export * from './organizerMarketplaceService';
 export * from './ticketsService';
 export * from './aiService';
