@@ -40,6 +40,7 @@ import {
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
 import { eventsService, getEventsApiErrorMessage } from '../services/eventsService';
 import { adminService, getAdminApiErrorMessage } from '../services/adminService';
+import { vendorService, getVendorApiErrorMessage } from '../services/vendorService';
 import { authService } from '../services/authService';
 import { ticketsService, getTicketsApiErrorMessage } from '../services/ticketsService';
 import { getAccessToken, IS_MOCK_FALLBACK, SESSION_EXPIRED_EVENT } from '../services/apiClient';
@@ -228,6 +229,8 @@ interface AppContextType {
   vendorPayoutSettings: VendorPayoutSettings;
   updateVendorPayoutSettings: (settings: Partial<VendorPayoutSettings>) => void;
   setVendorKycStatus: (status: KYCStatus) => void;
+  submitVendorKyc: (commercialRegister: File, taxCard: File) => Promise<void>;
+  openVendorKycDocument: (type: 'commercial-register' | 'tax-card') => Promise<void>;
 
   // Organizer Domain State & Actions (O01 - O25)
   activeOrganizerTab: OrganizerTab;
@@ -684,15 +687,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Vendor & Execution Company Domain States (V01 - V16)
   const [activeVendorTab, setActiveVendorTabState] = useState<VendorTab>(initialInfo.vendorTab || 'overview');
-  const [vendorProfile, setVendorProfile] = useState<VendorCompanyProfile>(INITIAL_VENDOR_PROFILE);
-  const [vendorServices, setVendorServices] = useState<VendorServiceItem[]>(INITIAL_VENDOR_SERVICES);
-  const [vendorRfqs, setVendorRfqs] = useState<VendorRFQItem[]>(INITIAL_VENDOR_RFQS);
+  const [vendorProfile, setVendorProfile] = useState<VendorCompanyProfile>(
+    IS_MOCK_FALLBACK
+      ? INITIAL_VENDOR_PROFILE
+      : {
+          ...INITIAL_VENDOR_PROFILE,
+          kycStatus: 'UNVERIFIED',
+          name: '',
+          nameAr: '',
+          gallery: [],
+          crNumber: '—',
+          taxNumber: '—',
+        }
+  );
+  const [vendorServices, setVendorServices] = useState<VendorServiceItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_VENDOR_SERVICES : []
+  );
+  const [vendorRfqs, setVendorRfqs] = useState<VendorRFQItem[]>(IS_MOCK_FALLBACK ? INITIAL_VENDOR_RFQS : []);
   const [selectedVendorRfqId, setSelectedVendorRfqId] = useState<string | null>(null);
-  const [vendorQuotations, setVendorQuotations] = useState<VendorQuotationItem[]>(INITIAL_VENDOR_QUOTATIONS);
+  const [vendorQuotations, setVendorQuotations] = useState<VendorQuotationItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_VENDOR_QUOTATIONS : []
+  );
   const [selectedQuotationId, setSelectedQuotationId] = useState<string | null>(null);
-  const [vendorOrders, setVendorOrders] = useState<VendorServiceOrderItem[]>(INITIAL_VENDOR_ORDERS);
+  const [vendorOrders, setVendorOrders] = useState<VendorServiceOrderItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_VENDOR_ORDERS : []
+  );
   const [selectedVendorOrderId, setSelectedVendorOrderId] = useState<string | null>(null);
-  const [vendorReviews, setVendorReviews] = useState<VendorReviewItem[]>(INITIAL_VENDOR_REVIEWS);
+  const [vendorReviews, setVendorReviews] = useState<VendorReviewItem[]>(
+    IS_MOCK_FALLBACK ? INITIAL_VENDOR_REVIEWS : []
+  );
   const [vendorPayoutSettings, setVendorPayoutSettings] = useState<VendorPayoutSettings>(INITIAL_VENDOR_PAYOUT_SETTINGS);
 
   // Organizer Portal Domain States (O01 - O25)
@@ -1056,6 +1079,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // -------------------------------------------------------------
   // Vendor Domain Action Handlers (V01 - V16)
   // -------------------------------------------------------------
+  const refreshVendorPortal = useCallback(async () => {
+    if (!currentUser || currentUser.role !== 'vendor') return;
+    try {
+      const profile = await vendorService.getProfile(currentUser.id, currentUser);
+      setVendorProfile((prev) => ({
+        ...profile,
+        crNumber: prev.crNumber && prev.crNumber !== '—' && prev.crNumber !== INITIAL_VENDOR_PROFILE.crNumber
+          ? prev.crNumber
+          : profile.crNumber,
+        taxNumber: prev.taxNumber && prev.taxNumber !== '—' && prev.taxNumber !== INITIAL_VENDOR_PROFILE.taxNumber
+          ? prev.taxNumber
+          : profile.taxNumber,
+      }));
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load vendor profile'), 'err');
+      }
+    }
+    try {
+      setVendorServices(await vendorService.listCatalog());
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load catalog'), 'err');
+      }
+    }
+    let quotations: VendorQuotationItem[] = [];
+    try {
+      quotations = await vendorService.listQuotations();
+      setVendorQuotations(quotations);
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load quotations'), 'err');
+      }
+    }
+    try {
+      const quotedIds = new Set(quotations.map((quote) => quote.rfqId));
+      setVendorRfqs(await vendorService.listRfqs(quotedIds));
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load RFQs'), 'err');
+      }
+    }
+    try {
+      setVendorOrders(await vendorService.listOrders());
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load service orders'), 'err');
+      }
+    }
+    try {
+      setVendorReviews(await vendorService.listReviews());
+    } catch (error) {
+      if (!IS_MOCK_FALLBACK) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to load reviews'), 'err');
+      }
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'vendor' || IS_MOCK_FALLBACK) return;
+    void refreshVendorPortal();
+  }, [currentUser?.id, currentUser?.role, refreshVendorPortal]);
+
   const setActiveVendorTab = (tab: VendorTab, params?: Record<string, unknown>) => {
     setActiveVendorTabState(tab);
     if (params?.rfqId) setSelectedVendorRfqId(params.rfqId as string);
@@ -1074,61 +1160,187 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setVendorKycStatus = (status: KYCStatus) => {
+    if (!IS_MOCK_FALLBACK) {
+      void refreshVendorPortal();
+      showToast('حالة التوثيق تُحدَّث من مراجعة الإدارة', 'info');
+      return;
+    }
     setVendorProfile((prev) => ({ ...prev, kycStatus: status }));
     showToast(`تم تبديل حالة التوثيق إلى: ${status}`, status === 'VERIFIED' ? 'ok' : 'info');
   };
 
+  const submitVendorKyc = async (commercialRegister: File, taxCard: File) => {
+    if (IS_MOCK_FALLBACK) {
+      setVendorProfile((prev) => ({
+        ...prev,
+        kycStatus: 'PENDING',
+        kycSubmittedAt: new Date().toISOString(),
+      }));
+      showToast('تم إرسال مستندات التوثيق للمراجعة', 'ok');
+      return;
+    }
+    try {
+      await vendorService.submitKyc(commercialRegister, taxCard);
+      await refreshVendorPortal();
+      showToast('تم إرسال مستندات التوثيق للمراجعة', 'ok');
+    } catch (error) {
+      showToast(getVendorApiErrorMessage(error, 'Failed to submit KYC documents'), 'err');
+      throw error;
+    }
+  };
+
+  const openVendorKycDocument = async (type: 'commercial-register' | 'tax-card') => {
+    if (IS_MOCK_FALLBACK) {
+      showToast('معاينة المستند متاحة بعد ربط التوثيق', 'info');
+      return;
+    }
+    try {
+      const url = await vendorService.getKycDocumentUrl(type);
+      if (!url) {
+        showToast('المستند غير متاح', 'err');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      showToast(getVendorApiErrorMessage(error, 'Failed to open KYC document'), 'err');
+    }
+  };
+
   const addVendorService = (service: Omit<VendorServiceItem, 'id'>) => {
-    const newService: VendorServiceItem = {
-      ...service,
-      id: `srv_${Date.now()}`,
-    };
-    setVendorServices((prev) => [newService, ...prev]);
-    showToast('تمت إضافة الخدمة إلى الكتالوج بنجاح', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      const newService: VendorServiceItem = {
+        ...service,
+        id: `srv_${Date.now()}`,
+      };
+      setVendorServices((prev) => [newService, ...prev]);
+      showToast('تمت إضافة الخدمة إلى الكتالوج بنجاح', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.addCatalogItem(service);
+        setVendorServices(await vendorService.listCatalog());
+        showToast('تمت إضافة الخدمة إلى الكتالوج بنجاح', 'ok');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to add catalog service'), 'err');
+      }
+    })();
   };
 
   const updateVendorService = (id: string, updates: Partial<VendorServiceItem>) => {
-    setVendorServices((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...updates } : s))
-    );
-    showToast('تم تحديث بيانات الخدمة', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      setVendorServices((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, ...updates } : s))
+      );
+      showToast('تم تحديث بيانات الخدمة', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.updateCatalogItem(id, updates);
+        setVendorServices(await vendorService.listCatalog());
+        showToast('تم تحديث بيانات الخدمة', 'ok');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to update catalog service'), 'err');
+      }
+    })();
   };
 
   const deleteVendorService = (id: string) => {
-    setVendorServices((prev) => prev.filter((s) => s.id !== id));
-    showToast('تم حذف الخدمة من الكتالوج', 'info');
+    if (IS_MOCK_FALLBACK) {
+      setVendorServices((prev) => prev.filter((s) => s.id !== id));
+      showToast('تم حذف الخدمة من الكتالوج', 'info');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.deleteCatalogItem(id);
+        setVendorServices(await vendorService.listCatalog());
+        showToast('تم حذف الخدمة من الكتالوج', 'info');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to delete catalog service'), 'err');
+      }
+    })();
   };
 
   const toggleVendorServiceActive = (id: string) => {
-    setVendorServices((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, isActive: !s.isActive } : s))
-    );
+    const current = vendorServices.find((service) => service.id === id);
+    if (IS_MOCK_FALLBACK || !current) {
+      setVendorServices((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, isActive: !s.isActive } : s))
+      );
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.updateCatalogItem(id, { isActive: !current.isActive });
+        setVendorServices(await vendorService.listCatalog());
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to update catalog service'), 'err');
+      }
+    })();
   };
 
   const submitQuotation = (quotation: Omit<VendorQuotationItem, 'id' | 'submittedAt' | 'status'>) => {
-    const newQuote: VendorQuotationItem = {
-      ...quotation,
-      id: `quot_${Date.now()}`,
-      submittedAt: new Date().toISOString(),
-      status: 'PENDING',
-    };
-    setVendorQuotations((prev) => [newQuote, ...prev]);
-    setVendorRfqs((prev) =>
-      prev.map((r) => (r.id === quotation.rfqId ? { ...r, hasQuoted: true, status: 'QUOTED' } : r))
-    );
-    showToast('تم تقديم عرض السعر للمنظم بنجاح!', 'ok');
+    if (IS_MOCK_FALLBACK) {
+      const newQuote: VendorQuotationItem = {
+        ...quotation,
+        id: `quot_${Date.now()}`,
+        submittedAt: new Date().toISOString(),
+        status: 'PENDING',
+      };
+      setVendorQuotations((prev) => [newQuote, ...prev]);
+      setVendorRfqs((prev) =>
+        prev.map((r) => (r.id === quotation.rfqId ? { ...r, hasQuoted: true, status: 'QUOTED' } : r))
+      );
+      showToast('تم تقديم عرض السعر للمنظم بنجاح!', 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.submitQuotation(quotation);
+        await refreshVendorPortal();
+        showToast('تم تقديم عرض السعر للمنظم بنجاح!', 'ok');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to submit quotation'), 'err');
+      }
+    })();
   };
 
   const withdrawQuotation = (id: string) => {
-    setVendorQuotations((prev) => prev.filter((q) => q.id !== id));
-    showToast('تم سحب عرض السعر', 'info');
+    if (IS_MOCK_FALLBACK) {
+      setVendorQuotations((prev) => prev.filter((q) => q.id !== id));
+      showToast('تم سحب عرض السعر', 'info');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.withdrawQuotation(id);
+        await refreshVendorPortal();
+        showToast('تم سحب عرض السعر', 'info');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to withdraw quotation'), 'err');
+      }
+    })();
   };
 
   const updateServiceOrderStatus = (orderId: string, status: ServiceOrderStatus) => {
-    setVendorOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status } : o))
-    );
-    showToast(`تم تحديث حالة أمر التشغيل إلى ${status}`, 'ok');
+    if (IS_MOCK_FALLBACK) {
+      setVendorOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, status } : o))
+      );
+      showToast(`تم تحديث حالة أمر التشغيل إلى ${status}`, 'ok');
+      return;
+    }
+    void (async () => {
+      try {
+        await vendorService.updateOrderStatus(orderId, status);
+        setVendorOrders(await vendorService.listOrders());
+        showToast(`تم تحديث حالة أمر التشغيل إلى ${status}`, 'ok');
+      } catch (error) {
+        showToast(getVendorApiErrorMessage(error, 'Failed to update service order'), 'err');
+      }
+    })();
   };
 
   const toggleOrderMilestone = (orderId: string, milestoneId: string) => {
@@ -1686,6 +1898,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         vendorPayoutSettings,
         updateVendorPayoutSettings,
         setVendorKycStatus,
+        submitVendorKyc,
+        openVendorKycDocument,
 
         // Organizer Domain Exports (O01 - O25)
         activeOrganizerTab,
