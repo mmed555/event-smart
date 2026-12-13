@@ -77,7 +77,11 @@ When a request cannot be processed, the AI service returns:
 
 Extracts structured search slots from user chat messages in English or Arabic.
 
-The **Node backend** keeps an internal TypeScript contract (`ai.contract.ts`) for validation/search, then **adapts** to/from the FastAPI Pydantic wire format via `ai.fastapi.adapter.ts` (`reply_text`, `extracted_slots`, envelope `{ success, data }`). Public clients use `/api/v1/ai/chat` only (never call FastAPI directly). Role is injected from the JWT as `user_role` and never trusted from the browser.
+The **Node backend** keeps an internal TypeScript contract (`ai.contract.ts`) for validation/search, then **adapts** to/from the FastAPI Pydantic wire format via `ai.fastapi.adapter.ts` (`reply_text`, `extracted_slots`, envelope `{ success, data }`). Public clients use `/api/v1/ai/chat` only (never call FastAPI directly). Role is injected from the JWT as `user_role` and never trusted from the browser. A guest request without JWT is treated as `ATTENDEE`.
+
+Public chat body: `{ message, sessionId?, language?: 'ar' | 'en', currentSlots? }`. Public chat data presented to the web client: `{ reply, extractedSlots?, suggestedEventIds?, sessionId? }`. The committed OpenAPI snapshot is [`docs/backend/openapi.json`](./openapi.json).
+
+Runtime target is FastAPI at `AI_SERVICE_URL` (default `http://localhost:8000/internal/v1`). `backend` script `npm run ai:stub` is for isolated tests, not the default local stack. When FastAPI is down, disabled, or rejected by the circuit breaker, the backend answers from its keyword/SQL fallback.
 
 #### FastAPI request (wire)
 ```json

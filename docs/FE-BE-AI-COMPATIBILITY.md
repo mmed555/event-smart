@@ -1,8 +1,8 @@
 # تقرير توافق الواجهة الأمامية ↔ الباك اند ↔ خدمة الذكاء الاصطناعي
 
-> **الحالة:** تحقيق + توجيه منتج محدَّث.  
-> **سياق الفرع:** `feat/backend-phase3`  
-> **التاريخ:** 2026-12-09 (تحديث توجيه: الباك يتبع الفرونت)  
+> **الحالة:** إغلاق التكامل بعد PR-A…G. الفجوات المغلقة معلَّمة Closed في القسم 14.  
+> **سياق الفرع:** تحقيق 2026-12-09 على `feat/backend-phase3`؛ الإغلاق موثّق في 2026-12-13  
+> **التاريخ:** 2026-12-09 (تحديث توجيه: الباك يتبع الفرونت)
 > **المصادر:** `frontend/src/services/*`، `frontend/src/types/*`، `backend/src/modules/*`، `backend/src/realtime/*`، `backend/prisma/schema.prisma`، `backend/ai-stub/*`، `ai-service/app/schemas/*`، `docs/backend/ai-contract.md`  
 > **قرار معماري:** [`docs/adr/0003-frontend-led-api-and-role-scoped-ai.md`](./adr/0003-frontend-led-api-and-role-scoped-ai.md)  
 > **خطة التنفيذ:** [`docs/INTEGRATION-PLAN.md`](./INTEGRATION-PLAN.md)
@@ -468,3 +468,42 @@ reply, slots, intent (SEARCH|SMALLTALK|UNKNOWN)
 - إعادة تشغيل `verify:all` / حزم الأدلة كاملة.  
 - إعادة تصميم شاشات الواجهة.  
 - اختيار سياسة المنتج النهائية لدخول غير المنظم إلى غرف Socket الخاصة بالبوابة (يحتاج قرارًا بشريًا).
+
+---
+
+## 14. حالة الإغلاق بعد التكامل (2026-12-13)
+
+الأقسام 1–12 تصف فجوات ما قبل التنفيذ. الجدول التالي هو الحالة بعد presenters الباك وربط البوابات. العقد العام للويب يبقى شكل الفرونت، والتخزين يبقى تعدادات Prisma.
+
+| المعرّف | الحالة | الوضع الحالي |
+|---|---|---|
+| FE-BE-01 | Closed | `POST /auth/login` و`refresh` يعيدان `token` مع الإبقاء على `accessToken`. الواجهة تخزّن `data.token`. |
+| FE-BE-02 | Closed | `auth.presenter.ts` يعيد الدور بحروف صغيرة: `attendee` \| `organizer` \| `vendor` \| `admin`. |
+| FE-BE-03 | Closed | `user.id` يُقدَّم كنص. |
+| FE-BE-04 | Closed | `POST /auth/verify-email` يقبل `{ code }` و`{ token }`. |
+| FE-BE-05 | Open | الواجهة لا تستدعي `POST /auth/refresh`. عند 401 تُمسح الجلسة ويُطلب تسجيل الدخول من جديد. |
+| FE-BE-06 | Closed | حالات العرض Title-Case على حدود HTTP؛ التخزين يبقى `SCREAMING_SNAKE`. |
+| FE-BE-07 | Closed | صيغة الفعالية تُحوَّل عند حد العرض (`In-Person` مقابل `IN_PERSON`). |
+| FE-BE-08 | Closed | قوائم وتفاصيل الفعاليات تُقدَّم بشكل `EventItem`. |
+| FE-BE-09 | Closed | إنشاء الفعالية يقبل الجسم القانوني أو شكل الفرونت. |
+| FE-BE-10 | Closed | `POST /bookings` يقبل `{ items }` أو `{ tierId, quantity }`. |
+| FE-BE-11 | Closed | شكل الفرونت يضبط `confirmImmediately` ويعيد `{ booking, tickets }`. |
+| FE-BE-12 | Closed | `POST /checkins/verify` يقبل `qrToken` كبديل لـ `token`. |
+| FE-BE-13 | Closed | الاستجابة تتضمن أكواد العرض `ADMIT` \| `DUPLICATE` \| `INVALID` \| `REVOKED`. |
+| FE-BE-14 | Closed | الخادم يثبّت `/realtime` و`/socket.io`. العميل يرسل JWT في `auth.token`. |
+| FE-BE-15 | Closed | `join_gate_room` / `leave_gate_room` أسماء بديلة لنفس صلاحيات `join_event` / `leave_event`. |
+| FE-BE-16 | Closed | `attendance_update` يتضمن `admittedCount` مساويًا لـ `checkedInCount` مع الحقول الاختيارية للعرض. |
+| FE-BE-17 | Closed | بوابات المنظم والمورد والإدارة الحرجة تقرأ API الحي عند `VITE_ENABLE_MOCK_FALLBACK=false`. صور وأفاتار العرض، وإعدادات الأدمن بلا مخزن، وسجل البث داخل الجلسة تبقى محلية. |
+| FE-BE-18 | Closed | `frontend/.env.example` يضبط `VITE_ENABLE_MOCK_FALLBACK=false` للتكامل. إذا غاب المتغير يبقى المسار الاحتياطي مفعّلًا لأن الشرط هو `!== 'false'`. |
+| BE-AI-01 | Closed | الباك يحوّل عقده الداخلي إلى صيغة FastAPI عبر `ai.fastapi.adapter.ts`. |
+| BE-AI-02 | Closed | استجابة FastAPI (`reply_text`, `extracted_slots`) تُحوَّل قبل التحقق والبحث. |
+| BE-AI-03 | Closed | أسماء الـ slots تُطبَّع عند المحوّل ثم تُقدَّم للواجهة. |
+| BE-AI-04 | Closed | الافتراضي `AI_SERVICE_URL=http://localhost:8000/internal/v1` و`AI_ENABLED=true`. `npm run ai:stub` للاختبار فقط. |
+| BE-AI-05 | Closed | `docs/backend/ai-contract.md` يصف FastAPI كعقد داخلي رسمي. |
+| FE-AI-01 | Closed | المخطط العام يقبل `language` و`currentSlots`. الدور يُؤخذ من الجلسة ويتجاهل أي `role` في الجسم. |
+| FE-AI-02 | Closed | الاستجابة العامة للواجهة: `reply`, `extractedSlots`, `suggestedEventIds`, `sessionId`. |
+| FE-AI-03 | Closed | تحويل صيغ العرض يتم بعد تحقق الباك. |
+
+المسار الحرج للتكامل المحلي: الواجهة `:5173` → الباك `:5000/api/v1` → FastAPI `:8000/internal/v1`. سقوط FastAPI يستخدم fallback الكلمات/SQL داخل الباك، وليس `ai-stub`.
+
+دخان متعدد الخدمات: [`docs/INTEGRATION-SMOKE.md`](./INTEGRATION-SMOKE.md).

@@ -257,7 +257,7 @@ export function buildOpenApiSpec() {
         `- Live \`${SOCKET_EVENTS.ATTENDANCE_UPDATE}\` payload: \`{ eventId, checkedInCount, admittedCount, totalCapacity, ticketId?, attendeeName?, timestamp }\` (\`admittedCount\` mirrors \`checkedInCount\` for the web client).`,
         "",
         "### Internal AI Microservice Contract",
-        "See `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI/stub contract.",
+        "See `docs/backend/ai-contract.md` and `docs/backend/ai-contract.schemas.json` for the internal FastAPI contract. The runtime AI server is FastAPI; the Node stub is test-only.",
       ].join("\n"),
     },
     servers: [{ url: "/api/v1", description: "SmartEvent API v1" }],
@@ -1528,7 +1528,7 @@ export function buildOpenApiSpec() {
           permission: "ai.chat",
           body: chatInputSchema,
           rateLimit: CHAT_LIMIT,
-          errors: [400, 403, 429],
+          errors: [400, 401, 403, 429],
         }),
       },
       "/api/v1/ai/conversations": {
