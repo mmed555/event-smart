@@ -6,6 +6,7 @@
   :root {
     --font-sans: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --app-sticky-top: 0px;
   }
 
   html {

@@ -26,7 +26,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:flex shrink-0 z-30 sticky top-[45px] h-[calc(100vh-45px)] border-e border-slate-200/80 bg-white overflow-hidden">
+      <aside className="hidden lg:flex shrink-0 z-30 sticky top-[var(--app-sticky-top)] h-[calc(100vh-var(--app-sticky-top))] border-e border-slate-200/80 bg-white overflow-hidden">
         {isLoading ? (
           <DashboardSidebarSkeleton />
         ) : (
