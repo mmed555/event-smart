@@ -1,5 +1,5 @@
 import { apiClient, ApiResponse, IS_MOCK_FALLBACK } from './apiClient';
-import { AILogisticsItem, AISlots } from '../types';
+import { AILogisticsItem, AISlots, AISuggestedAction } from '../types';
 
 export interface AIChatRequestPayload {
   message: string;
@@ -13,6 +13,7 @@ export interface AIChatResponsePayload {
   extractedSlots?: AISlots;
   suggestedEventIds?: number[];
   sessionId?: string;
+  suggestedAction?: AISuggestedAction;
 }
 
 export const aiService = {
@@ -88,6 +89,33 @@ export const aiService = {
       specsAr: item.rationale,
       selected: true,
     }));
+  },
+
+  async applyLogisticsAction(payload: {
+    eventId: number;
+    items: Array<{
+      serviceId?: number;
+      serviceName: string;
+      category?: string;
+      quantity: number;
+      estimatedCost: number;
+    }>;
+  }): Promise<{
+    eventId: number;
+    eventTitle: string;
+    createdRfqs: Array<{ id: number; title: string; status: string; estimatedBudget: number }>;
+  }> {
+    const response = await apiClient.post<
+      ApiResponse<{
+        eventId: number;
+        eventTitle: string;
+        createdRfqs: Array<{ id: number; title: string; status: string; estimatedBudget: number }>;
+      }>
+    >('/ai/actions/apply-logistics', payload);
+    if (response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data.error?.message || 'Failed to apply logistics plan');
   },
 };
 

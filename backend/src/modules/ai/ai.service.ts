@@ -275,6 +275,7 @@ export class AiService {
         degraded: false,
         assistantMode,
         role: role ? role.toLowerCase() : undefined,
+        ...(nlpRes.suggestedAction ? { suggestedAction: nlpRes.suggestedAction } : {}),
       });
     } catch (_err) {
       // FALLBACK: AI service down, breaker open, timeout, or invalid response
@@ -321,11 +322,42 @@ export class AiService {
     role: RoleName
   ): Promise<Record<string, unknown> | undefined> {
     if (role === "ORGANIZER" && userId !== undefined) {
-      const [events, openRfqs, revenueAgg] = await Promise.all([
+      const [events, recentRfqsRaw, recentOrdersRaw, openRfqs, revenueAgg] = await Promise.all([
         prisma.event.findMany({
           where: { organizerId: userId },
-          select: { title: true, status: true },
+          select: { id: true, title: true, status: true, capacity: true, format: true },
           orderBy: { startAt: "asc" },
+        }),
+        prisma.serviceRequest.findMany({
+          where: { organizerId: userId },
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            event: { select: { title: true } },
+            _count: { select: { quotations: true } },
+          },
+        }),
+        prisma.serviceOrder.findMany({
+          where: { contract: { quotation: { serviceRequest: { organizerId: userId } } } },
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            contract: {
+              select: {
+                quotation: {
+                  select: {
+                    totalPrice: true,
+                    company: { select: { companyName: true } },
+                  },
+                },
+              },
+            },
+          },
         }),
         prisma.serviceRequest.count({ where: { organizerId: userId, status: "OPEN" } }),
         prisma.booking.aggregate({
@@ -350,6 +382,20 @@ export class AiService {
         ticketsSold,
         totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
         openRfqs,
+        organizerEvents: events.slice(0, 10),
+        recentRfqs: recentRfqsRaw.map((r) => ({
+          id: r.id,
+          title: r.title,
+          eventTitle: r.event.title,
+          status: r.status,
+          quotationsCount: r._count.quotations,
+        })),
+        recentOrders: recentOrdersRaw.map((o) => ({
+          id: o.id,
+          status: o.status,
+          agreedPrice: Number(o.contract.quotation.totalPrice),
+          vendorName: o.contract.quotation.company.companyName,
+        })),
       };
     }
 
@@ -363,7 +409,10 @@ export class AiService {
         prisma.serviceRequest.count({ where: { status: "OPEN" } }),
         prisma.quotation.count({ where: { companyId: userId } }),
         prisma.serviceOrder.count({
-          where: { companyId: userId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+          where: {
+            contract: { quotation: { companyId: userId } },
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+          },
         }),
       ]);
       return {
@@ -399,6 +448,89 @@ export class AiService {
     }
 
     return undefined;
+  }
+
+  public async applyLogisticsAction(
+    userId: number,
+    userRole: RoleName,
+    input: {
+      eventId: number;
+      items: Array<{
+        serviceId?: number;
+        serviceName: string;
+        category?: string;
+        quantity: number;
+        estimatedCost: number;
+      }>;
+    }
+  ) {
+    const event = await prisma.event.findUnique({
+      where: { id: input.eventId },
+      select: { id: true, title: true, organizerId: true, startAt: true },
+    });
+    if (!event) {
+      throw new AppError(404, "EVENT_NOT_FOUND", "Event not found");
+    }
+    if (event.organizerId !== userId && userRole !== "ADMIN") {
+      throw new AppError(403, "FORBIDDEN", "You do not own this event");
+    }
+
+    const services = await prisma.service.findMany({
+      select: { id: true, name: true, category: { select: { name: true } } },
+      orderBy: { id: "asc" },
+    });
+    if (services.length === 0) {
+      throw new AppError(400, "NO_SERVICES_AVAILABLE", "No platform services configured for RFQs");
+    }
+
+    const now = new Date();
+    const executionDate = event.startAt > now ? event.startAt : new Date(now.getTime() + 7 * 86400000);
+    const deadlineCandidate = new Date(executionDate.getTime() - 86400000);
+    const quotationDeadline =
+      deadlineCandidate > now ? deadlineCandidate : new Date(now.getTime() + 3 * 86400000);
+
+    const createdRfqs = await prisma.$transaction(async (tx) => {
+      const results = [];
+      for (const item of input.items) {
+        const categoryToken = item.category ? item.category.toLowerCase().split("_")[0] : "";
+        const matched =
+          (item.serviceId ? services.find((s) => s.id === item.serviceId) : undefined) ??
+          services.find(
+            (s) =>
+              s.name.toLowerCase().includes(item.serviceName.toLowerCase()) ||
+              (categoryToken.length > 0 && s.category.name.toLowerCase().includes(categoryToken))
+          ) ??
+          services[0];
+
+        const rfq = await tx.serviceRequest.create({
+          data: {
+            organizerId: event.organizerId,
+            eventId: event.id,
+            serviceId: matched.id,
+            title: `${item.serviceName} — ${event.title}`.slice(0, 200),
+            requirementsText: `AI Logistics Plan item: ${item.serviceName} (Qty: ${item.quantity}, Category: ${item.category ?? "LOGISTICS"})`,
+            estimatedBudget: new Prisma.Decimal(item.estimatedCost),
+            executionDate,
+            quotationDeadline,
+            status: "OPEN",
+          },
+          select: { id: true, title: true, status: true, estimatedBudget: true },
+        });
+        results.push({
+          id: rfq.id,
+          title: rfq.title,
+          status: rfq.status,
+          estimatedBudget: Number(rfq.estimatedBudget ?? 0),
+        });
+      }
+      return results;
+    });
+
+    return {
+      eventId: event.id,
+      eventTitle: event.title,
+      createdRfqs,
+    };
   }
 
   private async searchEventsBySlots(slots: NlpChatSlots) {

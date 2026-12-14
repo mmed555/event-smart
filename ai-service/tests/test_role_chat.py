@@ -109,3 +109,56 @@ def test_role_aware_organizer_vendor_admin_replies(client):
         },
     ).json()["data"]
     assert "المستخدمون: 7" in admin_res["reply_text"]
+
+
+def test_organizer_logistics_plan_and_status_tracking(client):
+    plan_res = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_org_plan",
+            "message": "اعمل خطة لوجستيات لفعالية Cairo Tech Summit",
+            "history": [],
+            "locale": "ar",
+            "user_role": "ORGANIZER",
+            "role_context": {
+                "organizerEvents": [
+                    {
+                        "id": 12,
+                        "title": "Cairo Tech Summit",
+                        "capacity": 300,
+                        "format": "IN_PERSON",
+                        "status": "PUBLISHED",
+                    }
+                ]
+            },
+        },
+    ).json()["data"]
+    assert plan_res["suggested_action"]["type"] == "APPLY_LOGISTICS_PLAN"
+    assert plan_res["suggested_action"]["eventId"] == 12
+    assert len(plan_res["suggested_action"]["items"]) >= 2
+
+    status_res = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_org_status",
+            "message": "إيه أخبار طلبات الأسعار اللي اتعملت؟",
+            "history": [],
+            "locale": "ar",
+            "user_role": "ORGANIZER",
+            "role_context": {
+                "recentRfqs": [
+                    {
+                        "id": 44,
+                        "title": "نظام صوتيات وميكروفونات",
+                        "eventTitle": "Cairo Tech Summit",
+                        "status": "OPEN",
+                        "quotationsCount": 2,
+                    }
+                ],
+                "recentOrders": [],
+            },
+        },
+    ).json()["data"]
+    assert "RFQ #44" in status_res["reply_text"]
+    assert "OPEN" in status_res["reply_text"]
+

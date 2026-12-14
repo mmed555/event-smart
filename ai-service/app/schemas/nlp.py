@@ -69,3 +69,4 @@ class ChatResponseData(BaseModel):
     extracted_slots: ExtractedSlots
     reply_text: str
     query_filters: QueryFilters
+    suggested_action: dict[str, Any] | None = None

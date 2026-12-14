@@ -64,6 +64,30 @@ export async function suggestLogisticsHandler(req: Request, res: Response) {
   res.status(200).json(ok(result));
 }
 
+import { z } from "zod";
+
+const applyLogisticsSchema = z.object({
+  eventId: z.coerce.number().int().positive(),
+  items: z
+    .array(
+      z.object({
+        serviceId: z.coerce.number().int().positive().optional(),
+        serviceName: z.string().trim().min(1).max(150),
+        category: z.string().trim().max(80).optional(),
+        quantity: z.coerce.number().int().positive().max(1000),
+        estimatedCost: z.coerce.number().min(0).max(10000000),
+      })
+    )
+    .min(1)
+    .max(20),
+});
+
+export async function applyLogisticsActionHandler(req: Request, res: Response) {
+  const input = applyLogisticsSchema.parse(req.body);
+  const result = await aiService.applyLogisticsAction(req.user!.id, req.user!.role, input);
+  res.status(201).json(ok(result));
+}
+
 export async function matchVendorsForRfqHandler(req: Request, res: Response) {
   const rfqId = Number(req.params.id);
   const result = await aiService.matchVendorsForRfq(req.user!.id, rfqId, getStubMode(req));

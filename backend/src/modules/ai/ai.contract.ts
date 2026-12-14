@@ -56,6 +56,7 @@ export const nlpChatResponseSchema = z.object({
   reply: z.string().max(1000),
   slots: nlpChatSlotSchema,
   intent: z.enum(["SEARCH", "SMALLTALK", "UNKNOWN"]),
+  suggestedAction: z.record(z.string(), z.unknown()).optional(),
 });
 export type NlpChatResponse = z.infer<typeof nlpChatResponseSchema>;
 

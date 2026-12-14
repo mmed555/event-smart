@@ -167,26 +167,167 @@ def _role_capabilities_reply(role: str, locale: str) -> str:
     )
 
 
+def _build_organizer_logistics_plan(
+    text_norm: str, locale: str, ctx: dict
+) -> tuple[str, dict | None]:
+    events = ctx.get("organizerEvents") or []
+    if not events:
+        msg = (
+            "لا توجد لديك فعاليات مسجّلة حالياً."
+            " أنشئ فعالية أولاً ثم اطلب مني تجهيز خطة اللوجستيات لها."
+            if locale == "ar"
+            else "You don't have any events yet."
+            " Create an event first, then ask me to build its logistics plan."
+        )
+        return msg, None
+
+    chosen = events[0]
+    for ev in events:
+        title_norm = normalize_arabic(str(ev.get("title", "")))
+        if title_norm and title_norm in text_norm:
+            chosen = ev
+            break
+
+    capacity = max(int(chosen.get("capacity") or 150), 20)
+    fmt = str(chosen.get("format") or "IN_PERSON").upper()
+    scale = max(1, round(capacity / 150))
+
+    items = [
+        {
+            "serviceName": "Sound & PA System" if locale == "en" else "نظام صوتيات وميكروفونات",
+            "category": "AUDIO_VISUAL",
+            "quantity": scale,
+            "estimatedCost": 8000 * scale,
+            "priority": "MANDATORY",
+        },
+        {
+            "serviceName": "Stage & Lighting Rig" if locale == "en" else "إضاءة ومسرح رئيسي",
+            "category": "STAGING_LIGHTING",
+            "quantity": 1,
+            "estimatedCost": 12000 * scale,
+            "priority": "MANDATORY",
+        },
+    ]
+    if fmt in ("ONLINE", "HYBRID"):
+        items.append(
+            {
+                "serviceName": (
+                    "Live Streaming & AV Capture" if locale == "en" else "بث مباشر وتصوير"
+                ),
+                "category": "MEDIA_STREAMING",
+                "quantity": 1,
+                "estimatedCost": 7500,
+                "priority": "MANDATORY",
+            }
+        )
+    if fmt in ("IN_PERSON", "HYBRID"):
+        items.append(
+            {
+                "serviceName": (
+                    "Security & Gate Operations"
+                    if locale == "en"
+                    else "تأمين وتنظيم بوابات الدخول"
+                ),
+                "category": "SECURITY",
+                "quantity": max(2, scale * 2),
+                "estimatedCost": 4500 * scale,
+                "priority": "RECOMMENDED",
+            }
+        )
+
+    total = sum(int(item["estimatedCost"]) for item in items)
+    title = chosen.get("title", "Event")
+    lines = "\n".join(
+        f"• {i['serviceName']} (×{i['quantity']}) — {i['estimatedCost']:,} "
+        + ("EGP" if locale == "en" else "ج.م")
+        for i in items
+    )
+
+    reply = (
+        f"جهزت لك خطة لوجستيات مقترحة لفعالية «{title}» (السعة: {capacity}):\n"
+        f"{lines}\n"
+        f"الإجمالي التقديري: {total:,} ج.م.\n"
+        "اضغط على زر الاعتماد بالأسفل لتحويل الخطة إلى طلبات عروض أسعار (RFQs) مسجّلة."
+        if locale == "ar"
+        else f"Here is a tailored logistics plan for «{title}» (capacity: {capacity}):\n"
+        f"{lines}\n"
+        f"Estimated total: {total:,} EGP.\n"
+        "Click the button below to approve and create live RFQs in the database."
+    )
+    action = {
+        "type": "APPLY_LOGISTICS_PLAN",
+        "eventId": chosen["id"],
+        "eventTitle": title,
+        "estimatedTotal": total,
+        "items": items,
+    }
+    return reply, action
+
+
 def _format_role_data_reply(
     role: str, locale: str, text_norm: str, ctx: dict | None
-) -> str:
+) -> tuple[str, dict | None]:
     ctx = ctx or {}
     if role == "ORGANIZER":
+        if any(
+            k in text_norm
+            for k in ("لوجست", "تجهيز", "معدات", "خطه", "خطة", "logistics", "equipment", "plan")
+        ):
+            return _build_organizer_logistics_plan(text_norm, locale, ctx)
+
+        recent_rfqs = ctx.get("recentRfqs") or []
+        recent_orders = ctx.get("recentOrders") or []
+        if any(
+            k in text_norm
+            for k in ("اخبار", "حاله", "اتعمل", "طلبات", "عروض", "اوامر", "rfq", "status", "orders")
+        ):
+            rfq_lines = (
+                "\n".join(
+                    f"• RFQ #{r['id']}: {r['title']} ({r['eventTitle']}) — {r['status']} | "
+                    + (
+                        f"عروض: {r['quotationsCount']}"
+                        if locale == "ar"
+                        else f"Quotes: {r['quotationsCount']}"
+                    )
+                    for r in recent_rfqs[:5]
+                )
+                if recent_rfqs
+                else (
+                    "لا توجد طلبات عروض أسعار مسجّلة حتى الآن."
+                    if locale == "ar"
+                    else "No RFQs created yet."
+                )
+            )
+            order_lines = (
+                "\n".join(
+                    f"• Order #{o['id']}: {o['vendorName']} — {o['status']}"
+                    for o in recent_orders[:3]
+                )
+                if recent_orders
+                else ""
+            )
+            extra = (
+                (
+                    "\nأوامر التنفيذ:\n" + order_lines
+                    if locale == "ar"
+                    else "\nService orders:\n" + order_lines
+                )
+                if order_lines
+                else ""
+            )
+            header = (
+                "حالة طلبات اللوجستيات وعروض الأسعار الخاصة بك:\n"
+                if locale == "ar"
+                else "Status of your logistics RFQs & orders:\n"
+            )
+            return header + rfq_lines + extra, None
+
         total = ctx.get("totalEvents", 0)
         active_titles: list[str] = ctx.get("activeEventTitles", [])
         pending_count = ctx.get("pendingEvents", 0)
         tickets_sold = ctx.get("ticketsSold", 0)
         revenue = ctx.get("totalRevenue", 0)
         open_rfqs = ctx.get("openRfqs", 0)
-
-        if any(k in text_norm for k in ("لوجست", "تجهيز", "معدات", "logistics", "equipment")):
-            return (
-                "للحصول على خطة تجهيزات دقيقة (صوت، إضاءة، مسرح، أمن)، افتح «المخطط اللوجستي"
-                " الذكي» واختر الفعالية المستهدفة لحساب التكلفة التقديرية وترشيح المورّدين."
-                if locale == "ar"
-                else "For a tailored equipment plan (AV, staging, security), open the AI Logistics"
-                " Planner and select your event to estimate quantities and match vendors."
-            )
 
         active_line_ar = (
             f"الفعاليات النشطة/المنشورة حالياً: {', '.join(active_titles)}."
@@ -198,7 +339,7 @@ def _format_role_data_reply(
             if active_titles
             else "You currently have no published or active events."
         )
-        return (
+        reply = (
             f"ملخص حسابك كمنظّم:\n"
             f"• إجمالي الفعاليات: {total} (بانتظار الموافقة: {pending_count})\n"
             f"• {active_line_ar}\n"
@@ -211,6 +352,7 @@ def _format_role_data_reply(
             f"• Tickets sold: {tickets_sold} | Total revenue: {revenue} EGP\n"
             f"• Open RFQs: {open_rfqs}"
         )
+        return reply, None
 
     if role == "VENDOR":
         company = ctx.get("companyName") or ("شركتك" if locale == "ar" else "your company")
@@ -219,7 +361,7 @@ def _format_role_data_reply(
         open_rfqs = ctx.get("openRfqs", 0)
         quotes = ctx.get("submittedQuotations", 0)
         orders = ctx.get("activeOrders", 0)
-        return (
+        reply = (
             f"ملخص حساب المورّد ({company}):\n"
             f"• حالة التوثيق (KYC): {kyc}\n"
             f"• الخدمات النشطة في الكتالوج: {services}\n"
@@ -232,6 +374,7 @@ def _format_role_data_reply(
             f"• Open RFQ opportunities: {open_rfqs} | Submitted quotes: {quotes}\n"
             f"• Active service orders: {orders}"
         )
+        return reply, None
 
     if role == "ADMIN":
         users = ctx.get("totalUsers", 0)
@@ -241,7 +384,7 @@ def _format_role_data_reply(
         pending_kyc = ctx.get("pendingKyc", 0)
         open_disputes = ctx.get("openDisputes", 0)
         tickets = ctx.get("ticketsSold", 0)
-        return (
+        reply = (
             f"ملخص لوحة الإدارة:\n"
             f"• المستخدمون: {users} | الفعاليات: {events} (منشورة: {published})\n"
             f"• فعاليات بانتظار المراجعة: {pending_events} | طلبات KYC معلّقة: {pending_kyc}\n"
@@ -252,8 +395,9 @@ def _format_role_data_reply(
             f"• Pending event approvals: {pending_events} | Pending KYC reviews: {pending_kyc}\n"
             f"• Open disputes: {open_disputes} | Total tickets sold: {tickets}"
         )
+        return reply, None
 
-    return _role_capabilities_reply(role, locale)
+    return _role_capabilities_reply(role, locale), None
 
 
 def _pick_non_repeating_question(
@@ -315,13 +459,16 @@ def chat_with_user(
     if role in ("ORGANIZER", "VENDOR", "ADMIN") and not _matches_any(
         text_norm, _PUBLIC_SEARCH_KEYWORDS
     ):
-        slots = ExtractedSlots()
+        reply_text, suggested_action = _format_role_data_reply(
+            role, locale, text_norm, request.role_context
+        )
         return ChatResponseData(
             is_complete=True,
             missing_slots=[],
-            extracted_slots=slots,
-            reply_text=_format_role_data_reply(role, locale, text_norm, request.role_context),
+            extracted_slots=ExtractedSlots(),
+            reply_text=reply_text,
             query_filters=QueryFilters(),
+            suggested_action=suggested_action,
         )
 
     # 3. Attendee discovery flow (with anti-loop protection)

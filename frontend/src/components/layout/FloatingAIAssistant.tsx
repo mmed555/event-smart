@@ -14,6 +14,8 @@ import {
   ArrowRight,
   ArrowLeft,
   Filter,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -28,14 +30,33 @@ export const FloatingAIAssistant: React.FC = () => {
     isFloatingOpen,
     robotState,
     handleSend,
+    startConversation,
+    applyLogisticsPlan,
     clearChat,
     toggleFloating,
     setIsFloatingOpen,
     triggerRobotInteraction,
   } = useAIChat();
 
-  const { events, go, screen } = useApp();
+  const { events, go, screen, currentUser } = useApp();
   const { t, dir, language } = useI18n();
+  const activeRole = (currentUser?.role || 'attendee').toLowerCase();
+  const quickPrompts =
+    activeRole === 'organizer'
+      ? language === 'ar'
+        ? ['اعمل خطة لوجستيات', 'إيه الفعاليات الشغالة؟', 'أخبار طلبات الأسعار']
+        : ['Build a logistics plan', 'Which events are active?', 'My RFQ status']
+      : activeRole === 'vendor'
+        ? language === 'ar'
+          ? ['حالة التوثيق إيه؟', 'عندي كام RFQ متاح؟']
+          : ['What is my KYC status?', 'How many open RFQs?']
+        : activeRole === 'admin'
+          ? language === 'ar'
+            ? ['ملخص المنصة', 'إيه الطلبات المعلقة؟']
+            : ['Platform summary', 'What is pending review?']
+          : language === 'ar'
+            ? ['مؤتمر تكنولوجيا في القاهرة', 'فعاليات أونلاين مجانية']
+            : ['Tech conference in Cairo', 'Free online events'];
 
   const [inputVal, setInputVal] = useState('');
   const [isDismissed, setIsDismissed] = useState(false);
@@ -329,6 +350,44 @@ export const FloatingAIAssistant: React.FC = () => {
 
               {/* Messages stream */}
               <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/60">
+                {messages.length === 0 && !isThinking && (
+                  <div className="flex flex-col items-center justify-center text-center py-8 px-4 space-y-4">
+                    <div className="flex size-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 shadow-xs">
+                      <Sparkles className="size-7" />
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {language === 'ar' ? 'المساعد الذكي جاهز لمساعدتك' : 'Eviq AI Assistant is Ready'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {language === 'ar'
+                          ? 'اضغط لبدء المحادثة أو اختر أحد الأسئلة السريعة بالأسفل'
+                          : 'Click to start the conversation or pick a quick prompt below'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={startConversation}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all"
+                    >
+                      <Bot className="size-4" />
+                      <span>{language === 'ar' ? 'بدء المحادثة' : 'Start Conversation'}</span>
+                    </button>
+                    <div className="flex flex-wrap justify-center gap-1.5 pt-2">
+                      {quickPrompts.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => handleSend(prompt)}
+                          className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 transition-colors"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {messages.map((m) => {
                   const isUser = m.sender === 'user';
                   return (
@@ -369,6 +428,41 @@ export const FloatingAIAssistant: React.FC = () => {
                             {m.timestamp}
                           </span>
                         </div>
+
+                        {/* Actionable Logistics Plan Card */}
+                        {m.suggestedAction && m.suggestedAction.type === 'APPLY_LOGISTICS_PLAN' && (
+                          <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-bold text-indigo-900">
+                              <span>{m.suggestedAction.eventTitle}</span>
+                              <span>
+                                {m.suggestedAction.estimatedTotal.toLocaleString()}{' '}
+                                {language === 'ar' ? 'ج.م' : 'EGP'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={Boolean(m.suggestedAction.applied) || isThinking}
+                              onClick={() => applyLogisticsPlan(m.id, m.suggestedAction!)}
+                              className={clsx(
+                                'w-full inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all',
+                                m.suggestedAction.applied
+                                  ? 'bg-emerald-100 text-emerald-800 cursor-default'
+                                  : 'bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50'
+                              )}
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                              <span>
+                                {m.suggestedAction.applied
+                                  ? language === 'ar'
+                                    ? 'تم الاعتماد والتسجيل ✓'
+                                    : 'Approved & Saved ✓'
+                                  : language === 'ar'
+                                    ? 'اعتماد وإنشاء طلبات عروض الأسعار (RFQs)'
+                                    : 'Approve & Create RFQs'}
+                              </span>
+                            </button>
+                          </div>
+                        )}
 
                         {/* Suggested Event Cards */}
                         {m.suggestedEventIds && m.suggestedEventIds.length > 0 && (

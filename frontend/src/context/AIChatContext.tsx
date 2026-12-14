@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AIChatMessage, AISlots } from '../types';
+import { AIChatMessage, AISlots, AISuggestedAction } from '../types';
 import { useApp } from './AppContext';
 import { useI18n } from '../i18n';
 import { aiService } from '../services/aiService';
@@ -14,6 +14,8 @@ interface AIChatContextType {
   robotState: RobotState;
   hasUnread: boolean;
   handleSend: (textToSend?: string) => void;
+  startConversation: () => void;
+  applyLogisticsPlan: (messageId: string, action: AISuggestedAction) => Promise<void>;
   clearChat: () => void;
   removeSlot: (key: keyof AISlots) => void;
   setIsFloatingOpen: (open: boolean) => void;
@@ -31,26 +33,27 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const buildWelcomeText = useCallback(
     (lang: 'ar' | 'en', role: string) => {
+      const firstName = currentUser?.name ? ` ${currentUser.name.split(' ')[0]}` : '';
       if (role === 'organizer') {
         return lang === 'ar'
-          ? 'أهلاً بك في وضع المنظّم! أقدر أساعدك في متابعة فعالياتك النشطة، ملخص المبيعات والإيرادات، وتخطيط اللوجستيات وطلبات عروض الأسعار.'
-          : 'Welcome to Organizer mode! I can help you check active events, sales & revenue summaries, logistics planning, and RFQs.';
+          ? `أهلاً بك${firstName}! كيف أقدر أساعدك اليوم في فعالياتك أو خطة اللوجستيات؟`
+          : `Welcome${firstName}! How can I help with your events or logistics planning today?`;
       }
       if (role === 'vendor') {
         return lang === 'ar'
-          ? 'أهلاً بك في وضع المورّد! أقدر أساعدك في متابعة حالة التوثيق (KYC)، كتالوج خدماتك، طلبات التسعير المفتوحة، وأوامر التنفيذ.'
-          : 'Welcome to Vendor mode! I can help you check your KYC status, service catalog, open RFQs, and active service orders.';
+          ? `أهلاً بك${firstName}! اسألني عن حالة التوثيق أو طلبات عروض الأسعار المتاحة.`
+          : `Welcome${firstName}! Ask me about your KYC status, catalog, or open RFQs.`;
       }
       if (role === 'admin') {
         return lang === 'ar'
-          ? 'أهلاً بك في وضع الإدارة! أقدر ألخّص لك مؤشرات المنصة، الفعاليات وطلبات التوثيق المعلّقة، والنزاعات المفتوحة.'
-          : 'Welcome to Admin mode! I can summarize platform KPIs, pending event/KYC reviews, and open disputes.';
+          ? `أهلاً بك${firstName}! جاهز لتلخيص مؤشرات المنصة والطلبات المعلّقة.`
+          : `Welcome${firstName}! Ready to summarize platform KPIs and pending reviews.`;
       }
       return lang === 'ar'
-        ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
-        : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.';
+        ? `أهلاً بك${firstName}! أنا إيفيك، أخبرني بنوع الفعالية أو المدينة أو الميزانية التي تبحث عنها.`
+        : `Hello${firstName}! I am Eviq — tell me what event, city, or budget you're looking for.`;
     },
-    []
+    [currentUser?.name]
   );
 
   const [isFloatingOpen, setIsFloatingOpen] = useState(false);
@@ -61,44 +64,18 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [extractedSlots, setExtractedSlots] = useState<AISlots>({});
   const sessionIdRef = useRef<string | undefined>(undefined);
 
-  const [messages, setMessages] = useState<AIChatMessage[]>([
-    {
-      id: 'init-msg-1',
-      sender: 'ai',
-      text: buildWelcomeText(language === 'ar' ? 'ar' : 'en', activeRole),
-      timestamp: '10:00 AM',
-    },
-  ]);
+  const [messages, setMessages] = useState<AIChatMessage[]>([]);
 
-  // Reset session and update greeting when language or active user role changes
+  // Reset session when active user role changes (keep clean empty state until started)
   const prevRoleRef = useRef<string>(activeRole);
   useEffect(() => {
-    const lang = language === 'ar' ? 'ar' : 'en';
     if (prevRoleRef.current !== activeRole) {
       prevRoleRef.current = activeRole;
       sessionIdRef.current = undefined;
       setExtractedSlots({});
-      setMessages([
-        {
-          id: 'init-msg-1',
-          sender: 'ai',
-          text: buildWelcomeText(lang, activeRole),
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-      return;
+      setMessages([]);
     }
-    if (messages.length === 1 && messages[0].id === 'init-msg-1') {
-      setMessages([
-        {
-          id: 'init-msg-1',
-          sender: 'ai',
-          text: buildWelcomeText(lang, activeRole),
-          timestamp: '10:00 AM',
-        },
-      ]);
-    }
-  }, [language, activeRole, buildWelcomeText]);
+  }, [activeRole]);
 
   // Temporary robot state triggers (e.g. wave for 3s then return to idle)
   const triggerRobotInteraction = useCallback((state: RobotState = 'wave') => {
@@ -108,6 +85,19 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }, 3200);
     return () => clearTimeout(timer);
   }, []);
+
+  const startConversation = useCallback(() => {
+    const lang = language === 'ar' ? 'ar' : 'en';
+    setMessages([
+      {
+        id: `welcome-${Date.now()}`,
+        sender: 'ai',
+        text: buildWelcomeText(lang, activeRole),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    triggerRobotInteraction('wave');
+  }, [language, activeRole, buildWelcomeText, triggerRobotInteraction]);
 
   const toggleFloating = () => {
     setIsFloatingOpen((prev) => {
@@ -130,19 +120,58 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const clearChat = () => {
     sessionIdRef.current = undefined;
-    setMessages([
-      {
-        id: `clear-${Date.now()}`,
-        sender: 'ai',
-        text:
-          language === 'ar'
-            ? 'تم بدء محادثة جديدة. كيف يمكنني مساعدتك اليوم؟'
-            : 'Starting a fresh conversation. How can I assist you today?',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
+    setMessages([]);
     setExtractedSlots({});
     triggerRobotInteraction('wave');
+  };
+
+  const applyLogisticsPlan = async (messageId: string, action: AISuggestedAction) => {
+    setIsThinking(true);
+    try {
+      const result = await aiService.applyLogisticsAction({
+        eventId: action.eventId,
+        items: action.items.map((item) => ({
+          ...(item.serviceId ? { serviceId: item.serviceId } : {}),
+          serviceName: item.serviceName,
+          ...(item.category ? { category: item.category } : {}),
+          quantity: item.quantity,
+          estimatedCost: item.estimatedCost,
+        })),
+      });
+      setMessages((prev) => [
+        ...prev.map((msg) =>
+          msg.id === messageId && msg.suggestedAction
+            ? { ...msg, suggestedAction: { ...msg.suggestedAction, applied: true } }
+            : msg
+        ),
+        {
+          id: `ai-action-${Date.now()}`,
+          sender: 'ai',
+          text:
+            language === 'ar'
+              ? `تم اعتماد الخطة وتسجيل ${result.createdRfqs.length} طلبات عروض أسعار (RFQs) لفعالية «${result.eventTitle}» بنجاح:\n` +
+                result.createdRfqs.map((r) => `• RFQ #${r.id}: ${r.title} (${r.status})`).join('\n')
+              : `Approved! Created ${result.createdRfqs.length} open RFQs for «${result.eventTitle}»:\n` +
+                result.createdRfqs.map((r) => `• RFQ #${r.id}: ${r.title} (${r.status})`).join('\n'),
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-action-err-${Date.now()}`,
+          sender: 'ai',
+          text:
+            language === 'ar'
+              ? 'تعذر تسجيل طلبات عروض الأسعار الآن. تأكد من صلاحية المنظّم واتصال الباك اند.'
+              : 'Could not create RFQs right now. Please verify organizer permissions and backend connection.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    } finally {
+      setIsThinking(false);
+    }
   };
 
   const handleSend = async (textToSend?: string) => {
@@ -191,6 +220,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         suggestedEventIds: suggested,
         extractedSlots: newSlots,
+        ...(response.suggestedAction ? { suggestedAction: response.suggestedAction } : {}),
       };
 
       setMessages((prev) => [...prev, aiResponse]);
@@ -233,6 +263,8 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         robotState,
         hasUnread,
         handleSend,
+        startConversation,
+        applyLogisticsPlan,
         clearChat,
         removeSlot,
         setIsFloatingOpen,

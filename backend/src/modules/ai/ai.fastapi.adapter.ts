@@ -48,6 +48,7 @@ export const fastapiNlpDataSchema = z.object({
     .optional(),
   is_complete: z.boolean().optional(),
   missing_slots: z.array(z.string()).optional(),
+  suggested_action: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export type FastapiUserRole = "ATTENDEE" | "ORGANIZER" | "VENDOR" | "ADMIN";
@@ -116,6 +117,7 @@ export function mapFastapiNlpToInternal(
     reply: data.reply_text,
     slots,
     intent: data.is_complete === false ? "SEARCH" : "SEARCH",
+    ...(data.suggested_action ? { suggestedAction: data.suggested_action } : {}),
   };
 }
 
@@ -402,6 +404,7 @@ export function presentPublicChatResponse(result: {
   degraded: boolean;
   assistantMode?: string;
   role?: string;
+  suggestedAction?: Record<string, unknown>;
 }) {
   const extractedSlots: Record<string, unknown> = {};
   if (result.slots.category) extractedSlots.category = result.slots.category;
@@ -423,5 +426,6 @@ export function presentPublicChatResponse(result: {
     degraded: result.degraded,
     ...(result.assistantMode ? { assistantMode: result.assistantMode } : {}),
     ...(result.role ? { role: result.role } : {}),
+    ...(result.suggestedAction ? { suggestedAction: result.suggestedAction } : {}),
   };
 }
