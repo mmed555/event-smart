@@ -469,7 +469,7 @@ export const AIAssistantView: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-40 transition-all shrink-0"
             >
               <Send className="size-4" />
-              <span>{t('Send')}</span>
+              <span>{language === 'ar' ? 'إرسال' : 'Send'}</span>
             </button>
           </div>
         </form>

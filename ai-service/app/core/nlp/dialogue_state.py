@@ -63,8 +63,22 @@ def merge_slots(base: ExtractedSlots, update: ExtractedSlots) -> ExtractedSlots:
 
 
 def collect_local_slots(request: ChatRequest, now: datetime | None = None) -> ExtractedSlots:
-    """Re-read every USER turn in order, then the latest message (multi-turn slot filling)."""
+    """Seed from persisted backend slots, then re-read USER turns and latest message."""
     slots = ExtractedSlots()
+    if request.current_slots:
+        cs = request.current_slots
+        seeded = {
+            "category": cs.get("category"),
+            "format": cs.get("format"),
+            "location": cs.get("city") or cs.get("location"),
+            "budget_max": (
+                cs.get("maxBudget") if cs.get("maxBudget") is not None else cs.get("budget_max")
+            ),
+        }
+        slots = merge_slots(
+            slots,
+            ExtractedSlots.model_validate({k: v for k, v in seeded.items() if v is not None}),
+        )
     user_turns = [m.text for m in request.history if m.sender == ChatSender.USER]
     for text in [*user_turns, request.message]:
         slots = merge_slots(slots, extract_slots(text, now))

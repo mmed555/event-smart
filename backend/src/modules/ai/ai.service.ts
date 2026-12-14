@@ -223,7 +223,9 @@ export class AiService {
         const matched = categoryRows.find(
           (category) => category.slug.toLowerCase() === needle || category.name.toLowerCase() === needle
         );
-        if (matched) validatedSlots.category = matched.slug;
+        validatedSlots.category = matched
+          ? matched.slug
+          : stripHtml(nlpRes.slots.category).slice(0, 100);
       }
       if (nlpRes.slots.city && typeof nlpRes.slots.city === "string") {
         validatedSlots.city = stripHtml(nlpRes.slots.city).slice(0, 100);
@@ -261,14 +263,33 @@ export class AiService {
 
       // Execute backend event search only for Attendee discovery (or explicit search slots)
       const hasSearchSlots = Object.keys(validatedSlots).length > 0;
-      const matchingEvents =
+      let matchingEvents =
         role === "ATTENDEE" || hasSearchSlots
           ? await this.searchEventsBySlots(validatedSlots)
           : [];
 
+      let finalReply = cleanReply;
+      if ((role === "ATTENDEE" || hasSearchSlots) && matchingEvents.length === 0) {
+        const relaxedSlots: NlpChatSlots = {
+          ...(validatedSlots.city ? { city: validatedSlots.city } : {}),
+        };
+        const closest = await this.searchEventsBySlots(relaxedSlots);
+        matchingEvents = closest.length > 0 ? closest : await this.searchEventsBySlots({});
+        const isAr = /[\u0600-\u06FF]/.test(cleanMessage) || input.language === "ar";
+        if (matchingEvents.length > 0) {
+          finalReply = isAr
+            ? "لم أجد فعاليات مطابقة لكل هذه الشروط بدقة حالياً، لكن إليك أقرب الفعاليات المتاحة الآن (يمكنك تعديل الحضور أو الموعد لتوسيع النتائج):"
+            : "I couldn't find events matching all those exact filters, but here are the closest available events right now:";
+        } else {
+          finalReply = isAr
+            ? "لا توجد فعاليات منشورة متاحة حالياً تطابق بحثك."
+            : "There are no published events available matching your search right now.";
+        }
+      }
+
       return presentPublicChatResponse({
         sessionId: conversation.sessionId,
-        reply: cleanReply,
+        reply: finalReply,
         slots: validatedSlots,
         events: matchingEvents,
         source: "AI",

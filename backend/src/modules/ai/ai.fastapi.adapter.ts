@@ -61,6 +61,14 @@ export function toFastapiChatRequest(
   const locale =
     payload.language === "ar" || payload.language === "en" ? payload.language : "ar";
 
+  const slotsPayload: Record<string, unknown> = {};
+  if (payload.currentSlots?.category) slotsPayload.category = payload.currentSlots.category;
+  if (payload.currentSlots?.city) slotsPayload.city = payload.currentSlots.city;
+  if (payload.currentSlots?.format) slotsPayload.format = payload.currentSlots.format;
+  if (typeof payload.currentSlots?.maxBudget === "number") {
+    slotsPayload.maxBudget = payload.currentSlots.maxBudget;
+  }
+
   return {
     session_id: sessionId,
     message: payload.message,
@@ -69,6 +77,7 @@ export function toFastapiChatRequest(
       sender: m.sender === "assistant" ? "ASSISTANT" : "USER",
       text: m.text,
     })),
+    ...(Object.keys(slotsPayload).length > 0 ? { current_slots: slotsPayload } : {}),
     ...(userRole ? { user_role: userRole } : {}),
     ...(payload.roleContext ? { role_context: payload.roleContext } : {}),
   };

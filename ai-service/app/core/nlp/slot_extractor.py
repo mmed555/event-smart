@@ -29,6 +29,7 @@ _FORMAT_KEYWORDS: tuple[tuple[EventFormat, tuple[str, ...]], ...] = (
             "في الموقع",
             "وجها لوجه",
             "اوفلاين",
+            "اوف لاين",
             "offline",
             "physical",
             "in person",

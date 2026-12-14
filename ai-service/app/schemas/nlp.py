@@ -35,6 +35,8 @@ class ChatRequest(BaseModel):
     )
     # Optional role-scoped DB summary injected by Node backend (read-only advisory context).
     role_context: dict[str, Any] | None = Field(default=None)
+    # Previously persisted slots from backend so long conversations never forget earlier slots.
+    current_slots: dict[str, Any] | None = Field(default=None)
 
 
 class DateRange(BaseModel):
