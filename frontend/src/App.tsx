@@ -9,6 +9,7 @@ import { FloatingAIAssistant } from './components/layout/FloatingAIAssistant';
 // Skeleton fallbacks for code-splitting suspense
 import {
   LandingViewFullSkeleton,
+  AIAssistantFullSkeleton,
   AdminOverviewSkeleton,
   OrganizerOverviewSkeleton,
   VendorOverviewSkeleton,
@@ -101,18 +102,43 @@ export const App: React.FC = () => {
     '/privacy',
   ].includes(location.pathname);
 
-  const isAttendeeScreen =
-    (isPublicDocScreen ||
-      ['landing', 'ai', 'search', 'details', 'tickets', 'speaker', 'profile'].includes(screen)) &&
-    !location.pathname.startsWith('/admin') &&
-    !location.pathname.startsWith('/vendor') &&
-    !location.pathname.startsWith('/organizer') &&
-    !location.pathname.startsWith('/org') &&
-    !isAuthScreen &&
-    location.pathname !== '/design-system' &&
-    location.pathname !== '/forbidden' &&
-    location.pathname !== '/server-error' &&
-    location.pathname !== '/404';
+  const isPortalPath =
+    location.pathname.startsWith('/admin') ||
+    location.pathname.startsWith('/vendor') ||
+    location.pathname.startsWith('/organizer') ||
+    location.pathname.startsWith('/org');
+
+  const isAttendeePath =
+    isPublicDocScreen ||
+    location.pathname === '/' ||
+    location.pathname === '/landing' ||
+    location.pathname === '/ai' ||
+    location.pathname === '/search' ||
+    location.pathname === '/details' ||
+    location.pathname.startsWith('/events/') ||
+    location.pathname === '/speaker' ||
+    location.pathname.startsWith('/speaker/') ||
+    location.pathname === '/tickets' ||
+    location.pathname === '/profile';
+
+  const isAttendeeScreen = isAttendeePath && !isPortalPath && !isAuthScreen;
+
+  const suspenseFallback =
+    location.pathname === '/' || location.pathname === '/landing' ? (
+      <LandingViewFullSkeleton />
+    ) : location.pathname === '/ai' ? (
+      <AIAssistantFullSkeleton />
+    ) : location.pathname.startsWith('/admin') ? (
+      <AdminOverviewSkeleton />
+    ) : location.pathname.startsWith('/organizer') || location.pathname.startsWith('/org') ? (
+      <OrganizerOverviewSkeleton />
+    ) : location.pathname.startsWith('/vendor') ? (
+      <VendorOverviewSkeleton />
+    ) : (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="size-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      </div>
+    );
 
   return (
     <div
@@ -154,7 +180,7 @@ export const App: React.FC = () => {
 
       {/* Main Content Area with React Router & Lazy Loading Suspense */}
       <main className={clsx('anim-page flex-1', isAuthScreen || screen === 'auth' ? 'min-h-0 overflow-hidden' : '')}>
-        <Suspense fallback={<LandingViewFullSkeleton />}>
+        <Suspense fallback={suspenseFallback}>
           <Routes>
             {/* Attendee Screens */}
             <Route path="/" element={<LandingView />} />
