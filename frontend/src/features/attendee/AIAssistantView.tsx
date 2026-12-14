@@ -17,17 +17,20 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle,
+  CheckCircle2,
   HelpCircle,
 } from 'lucide-react';
 import clsx from 'clsx';
 
 export const AIAssistantView: React.FC = () => {
-  const { events, go, isLoading } = useApp();
+  const { events, go, isLoading, currentUser } = useApp();
   const {
     messages,
     isThinking,
     extractedSlots,
     handleSend,
+    startConversation,
+    applyLogisticsPlan,
     clearChat,
     removeSlot,
   } = useAIChat();
@@ -38,14 +41,52 @@ export const AIAssistantView: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isRtl = dir === 'rtl';
+  const activeRole = (currentUser?.role || 'attendee').toLowerCase();
 
-  const quickPrompts = [
-    { text: 'عايز ورش عمل تك في القاهرة بميزانية أقل من 500 جنيه', icon: '💻' },
-    { text: 'عايز مؤتمر ريادة أعمال في الإسكندرية', icon: '🚀' },
-    { text: 'Show free networking events this weekend', icon: '🎟️' },
-    { text: 'Indie music festivals in Cairo', icon: '🎵' },
-    { text: 'ورش عمل تصميم جرافيك و UI/UX', icon: '🎨' },
-  ];
+  const quickPrompts =
+    activeRole === 'organizer'
+      ? language === 'ar'
+        ? [
+            { text: 'اعمل خطة لوجستيات لفعاليتي', icon: '📋' },
+            { text: 'إيه الفعاليات الشغالة؟', icon: '📊' },
+            { text: 'أخبار طلبات عروض الأسعار', icon: '🧾' },
+          ]
+        : [
+            { text: 'Build a logistics plan for my event', icon: '📋' },
+            { text: 'Which events are active?', icon: '📊' },
+            { text: 'Show my RFQ status', icon: '🧾' },
+          ]
+      : activeRole === 'vendor'
+        ? language === 'ar'
+          ? [
+              { text: 'حالة التوثيق إيه؟', icon: '🛡️' },
+              { text: 'عندي كام RFQ متاح؟', icon: '💼' },
+            ]
+          : [
+              { text: 'What is my KYC status?', icon: '🛡️' },
+              { text: 'How many open RFQs?', icon: '💼' },
+            ]
+        : activeRole === 'admin'
+          ? language === 'ar'
+            ? [
+                { text: 'ملخص المنصة', icon: '📈' },
+                { text: 'إيه الطلبات المعلقة؟', icon: '⚖️' },
+              ]
+            : [
+                { text: 'Platform summary', icon: '📈' },
+                { text: 'What is pending review?', icon: '⚖️' },
+              ]
+          : language === 'ar'
+            ? [
+                { text: 'عايز ورش عمل تك في القاهرة بميزانية أقل من 500 جنيه', icon: '💻' },
+                { text: 'عايز مؤتمر ريادة أعمال في الإسكندرية', icon: '🚀' },
+                { text: 'فعاليات أونلاين مجانية', icon: '🎟️' },
+              ]
+            : [
+                { text: 'Tech conference in Cairo under 500 EGP', icon: '💻' },
+                { text: 'Show free networking events this weekend', icon: '🎟️' },
+                { text: 'Indie music festivals in Cairo', icon: '🎵' },
+              ];
 
   // Auto-scroll when messages change or while thinking
   useEffect(() => {
@@ -164,12 +205,12 @@ export const AIAssistantView: React.FC = () => {
           <HelpCircle className="size-3.5" />
           <span>{language === 'ar' ? 'اقتراحات سريعة للبدء:' : 'Quick Suggested Prompts:'}</span>
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           {quickPrompts.map((p, idx) => (
             <button
               key={idx}
               onClick={() => onQuickClick(p.text)}
-              className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 transition-all shrink-0 active:scale-95"
+              className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 transition-all active:scale-95"
             >
               <span className="text-sm">{p.icon}</span>
               <span>{p.text}</span>
@@ -182,6 +223,32 @@ export const AIAssistantView: React.FC = () => {
       <div className="flex flex-col rounded-3xl border border-slate-200 bg-white shadow-soft overflow-hidden h-[540px]">
         {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50/50">
+          {messages.length === 0 && !isThinking && (
+            <div className="flex h-full flex-col items-center justify-center text-center px-4 space-y-4">
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 shadow-xs">
+                <Sparkles className="size-8" />
+              </div>
+              <div className="space-y-1.5 max-w-md">
+                <h3 className="text-base font-bold text-slate-900">
+                  {language === 'ar' ? 'المساعد الذكي جاهز لمساعدتك' : 'Eviq AI Assistant is Ready'}
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {language === 'ar'
+                    ? 'اضغط على بدء المحادثة للترحيب، أو اختر أحد الاقتراحات السريعة بالأعلى أو اكتب استفسارك مباشرة.'
+                    : 'Click Start Conversation to begin, pick one of the quick prompts above, or type your question directly.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={startConversation}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all"
+              >
+                <Bot className="size-4" />
+                <span>{language === 'ar' ? 'بدء المحادثة' : 'Start Conversation'}</span>
+              </button>
+            </div>
+          )}
+
           {messages.map((m) => {
             const isUser = m.sender === 'user';
             return (
@@ -225,6 +292,41 @@ export const AIAssistantView: React.FC = () => {
                       {isUser && <CheckCircle className="size-2.5" />}
                     </div>
                   </div>
+
+                  {/* Actionable Logistics Plan Card */}
+                  {m.suggestedAction && m.suggestedAction.type === 'APPLY_LOGISTICS_PLAN' && (
+                    <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
+                      <div className="flex items-center justify-between text-xs font-bold text-indigo-900">
+                        <span>{m.suggestedAction.eventTitle}</span>
+                        <span>
+                          {m.suggestedAction.estimatedTotal.toLocaleString()}{' '}
+                          {language === 'ar' ? 'ج.م' : 'EGP'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(m.suggestedAction.applied) || isThinking}
+                        onClick={() => applyLogisticsPlan(m.id, m.suggestedAction!)}
+                        className={clsx(
+                          'w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all',
+                          m.suggestedAction.applied
+                            ? 'bg-emerald-100 text-emerald-800 cursor-default'
+                            : 'bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50'
+                        )}
+                      >
+                        <CheckCircle2 className="size-4" />
+                        <span>
+                          {m.suggestedAction.applied
+                            ? language === 'ar'
+                              ? 'تم الاعتماد والتسجيل ✓'
+                              : 'Approved & Saved ✓'
+                            : language === 'ar'
+                              ? 'اعتماد وإنشاء طلبات عروض الأسعار (RFQs)'
+                              : 'Approve & Create RFQs'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Suggested Event Cards inside AI response */}
                   {m.suggestedEventIds && m.suggestedEventIds.length > 0 && (
