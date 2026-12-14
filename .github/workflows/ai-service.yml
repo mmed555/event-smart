@@ -55,4 +55,4 @@ jobs:
       - name: Test (pytest)
         if: steps.check_ai.outputs.initialized == 'true'
         working-directory: ai-service
-        run: pytest --tb=short -q || true
+        run: pytest --tb=short -q
