@@ -40,7 +40,12 @@ import {
   Sponsor,
 } from '../types';
 import { INITIAL_EVENTS, DEFAULT_ATTENDEE_USER } from '../mock/data';
-import { eventsService, getEventsApiErrorMessage } from '../services/eventsService';
+import {
+  eventsService,
+  getEventsApiErrorMessage,
+  agendaItemToSchedulePayload,
+} from '../services/eventsService';
+import { aiService } from '../services/aiService';
 import { adminService, getAdminApiErrorMessage } from '../services/adminService';
 import { vendorService, getVendorApiErrorMessage } from '../services/vendorService';
 import {
@@ -639,7 +644,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
         try {
-          const recommended = await (await import('../services/aiService')).aiService.getRecommendations();
+          const recommended = await aiService.getRecommendations();
           if (!cancelled && recommended.length > 0) {
             setEvents((prev) =>
               prev.map((event) => {
@@ -2339,7 +2344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         const eventDate = currentEvent?.date || new Date().toISOString().slice(0, 10);
         for (const item of agenda) {
-          const payload = (await import('../services/eventsService')).agendaItemToSchedulePayload(eventDate, item);
+          const payload = agendaItemToSchedulePayload(eventDate, item);
           if (!payload) continue;
           if (/^\d+$/.test(item.id)) {
             await eventsService.updateSchedule(eventId, item.id, payload);
