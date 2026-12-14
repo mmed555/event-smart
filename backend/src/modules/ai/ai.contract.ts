@@ -48,6 +48,7 @@ export const nlpChatRequestSchema = z.object({
     categories: z.array(z.string().max(100)).max(50),
     cities: z.array(z.string().max(100)).max(50),
   }),
+  roleContext: z.record(z.string(), z.unknown()).optional(),
 });
 export type NlpChatRequest = z.infer<typeof nlpChatRequestSchema>;
 
@@ -55,6 +56,7 @@ export const nlpChatResponseSchema = z.object({
   reply: z.string().max(1000),
   slots: nlpChatSlotSchema,
   intent: z.enum(["SEARCH", "SMALLTALK", "UNKNOWN"]),
+  suggestedAction: z.record(z.string(), z.unknown()).optional(),
 });
 export type NlpChatResponse = z.infer<typeof nlpChatResponseSchema>;
 

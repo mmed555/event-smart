@@ -11,6 +11,7 @@ import {
   deleteConversationHandler,
   getRecommendationsHandler,
   suggestLogisticsHandler,
+  applyLogisticsActionHandler,
 } from "./ai.controller.js";
 
 export const aiRouter = Router();
@@ -44,3 +45,4 @@ aiRouter.delete("/conversations/:id", requirePermission("ai.chat"), deleteConver
 aiRouter.get("/recommendations", requirePermission("ai.chat"), getRecommendationsHandler);
 
 aiRouter.post("/logistics/suggest", requirePermission("events.create"), suggestLogisticsHandler);
+aiRouter.post("/actions/apply-logistics", requirePermission("rfq.create"), applyLogisticsActionHandler);

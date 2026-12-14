@@ -153,16 +153,19 @@ export class AiService {
       text: m.messageText,
     }));
 
-    // Extract current slots from latest assistant message with slots (if any)
-    const lastAssistantWithSlots = [...historyMessages]
-      .reverse()
-      .find(
-        (m) =>
-          m.sender === "ASSISTANT" &&
-          m.extractedSlotsJson &&
-          typeof m.extractedSlotsJson === "object" &&
-          !("fallback" in (m.extractedSlotsJson as Record<string, unknown>))
-      );
+    // Extract current slots from latest assistant message with slots (Attendee discovery only)
+    const lastAssistantWithSlots =
+      role === "ATTENDEE"
+        ? [...historyMessages]
+            .reverse()
+            .find(
+              (m) =>
+                m.sender === "ASSISTANT" &&
+                m.extractedSlotsJson &&
+                typeof m.extractedSlotsJson === "object" &&
+                !("fallback" in (m.extractedSlotsJson as Record<string, unknown>))
+            )
+        : undefined;
 
     const currentSlots: NlpChatSlots = {
       ...((lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {}),
@@ -193,6 +196,8 @@ export class AiService {
             ? "admin"
             : "attendee";
 
+    const roleContext = await this.buildRoleContext(userId, role);
+
     // 5. Try calling AI service with graceful fallback
     try {
       const nlpRes = await aiClient.postNlpChat(
@@ -202,6 +207,7 @@ export class AiService {
           history,
           currentSlots,
           reference: { categories, cities },
+          ...(roleContext ? { roleContext } : {}),
           sessionId: conversation.sessionId,
           ...(role ? { userRole: role } : {}),
         },
@@ -217,7 +223,9 @@ export class AiService {
         const matched = categoryRows.find(
           (category) => category.slug.toLowerCase() === needle || category.name.toLowerCase() === needle
         );
-        if (matched) validatedSlots.category = matched.slug;
+        validatedSlots.category = matched
+          ? matched.slug
+          : stripHtml(nlpRes.slots.category).slice(0, 100);
       }
       if (nlpRes.slots.city && typeof nlpRes.slots.city === "string") {
         validatedSlots.city = stripHtml(nlpRes.slots.city).slice(0, 100);
@@ -253,18 +261,42 @@ export class AiService {
         data: { updatedAt: new Date() },
       });
 
-      // Execute backend event search using validated slots
-      const matchingEvents = await this.searchEventsBySlots(validatedSlots);
+      // Execute backend event search only for Attendee discovery (or explicit search slots)
+      const hasSearchSlots = Object.keys(validatedSlots).length > 0;
+      let matchingEvents =
+        role === "ATTENDEE" || hasSearchSlots
+          ? await this.searchEventsBySlots(validatedSlots)
+          : [];
+
+      let finalReply = cleanReply;
+      if ((role === "ATTENDEE" || hasSearchSlots) && matchingEvents.length === 0) {
+        const relaxedSlots: NlpChatSlots = {
+          ...(validatedSlots.city ? { city: validatedSlots.city } : {}),
+        };
+        const closest = await this.searchEventsBySlots(relaxedSlots);
+        matchingEvents = closest.length > 0 ? closest : await this.searchEventsBySlots({});
+        const isAr = /[\u0600-\u06FF]/.test(cleanMessage) || input.language === "ar";
+        if (matchingEvents.length > 0) {
+          finalReply = isAr
+            ? "لم أجد فعاليات مطابقة لكل هذه الشروط بدقة حالياً، لكن إليك أقرب الفعاليات المتاحة الآن (يمكنك تعديل الحضور أو الموعد لتوسيع النتائج):"
+            : "I couldn't find events matching all those exact filters, but here are the closest available events right now:";
+        } else {
+          finalReply = isAr
+            ? "لا توجد فعاليات منشورة متاحة حالياً تطابق بحثك."
+            : "There are no published events available matching your search right now.";
+        }
+      }
 
       return presentPublicChatResponse({
         sessionId: conversation.sessionId,
-        reply: cleanReply,
+        reply: finalReply,
         slots: validatedSlots,
         events: matchingEvents,
         source: "AI",
         degraded: false,
         assistantMode,
         role: role ? role.toLowerCase() : undefined,
+        ...(nlpRes.suggestedAction ? { suggestedAction: nlpRes.suggestedAction } : {}),
       });
     } catch (_err) {
       // FALLBACK: AI service down, breaker open, timeout, or invalid response
@@ -304,6 +336,222 @@ export class AiService {
         role: role ? role.toLowerCase() : undefined,
       });
     }
+  }
+
+  private async buildRoleContext(
+    userId: number | undefined,
+    role: RoleName
+  ): Promise<Record<string, unknown> | undefined> {
+    if (role === "ORGANIZER" && userId !== undefined) {
+      const [events, recentRfqsRaw, recentOrdersRaw, openRfqs, revenueAgg] = await Promise.all([
+        prisma.event.findMany({
+          where: { organizerId: userId },
+          select: { id: true, title: true, status: true, capacity: true, format: true },
+          orderBy: { startAt: "asc" },
+        }),
+        prisma.serviceRequest.findMany({
+          where: { organizerId: userId },
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            event: { select: { title: true } },
+            _count: { select: { quotations: true } },
+          },
+        }),
+        prisma.serviceOrder.findMany({
+          where: { contract: { quotation: { serviceRequest: { organizerId: userId } } } },
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            contract: {
+              select: {
+                quotation: {
+                  select: {
+                    totalPrice: true,
+                    company: { select: { companyName: true } },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        prisma.serviceRequest.count({ where: { organizerId: userId, status: "OPEN" } }),
+        prisma.booking.aggregate({
+          where: { event: { organizerId: userId }, status: "CONFIRMED" },
+          _sum: { totalAmount: true },
+        }),
+      ]);
+      const ticketsSold = await prisma.ticket.count({
+        where: { booking: { event: { organizerId: userId }, status: "CONFIRMED" } },
+      });
+      const activeEventTitles = events
+        .filter((e: { status: string }) => e.status === "PUBLISHED" || e.status === "ACTIVE")
+        .map((e: { title: string }) => e.title)
+        .slice(0, 5);
+      const pendingEvents = events.filter(
+        (e: { status: string }) => e.status === "PENDING_APPROVAL"
+      ).length;
+      return {
+        totalEvents: events.length,
+        pendingEvents,
+        activeEventTitles,
+        ticketsSold,
+        totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
+        openRfqs,
+        organizerEvents: events.slice(0, 10),
+        recentRfqs: recentRfqsRaw.map((r) => ({
+          id: r.id,
+          title: r.title,
+          eventTitle: r.event.title,
+          status: r.status,
+          quotationsCount: r._count.quotations,
+        })),
+        recentOrders: recentOrdersRaw.map((o) => ({
+          id: o.id,
+          status: o.status,
+          agreedPrice: Number(o.contract.quotation.totalPrice),
+          vendorName: o.contract.quotation.company.companyName,
+        })),
+      };
+    }
+
+    if (role === "VENDOR" && userId !== undefined) {
+      const company = await prisma.executionCompany.findUnique({
+        where: { userId },
+        select: { companyName: true, verificationStatus: true },
+      });
+      const [activeServices, openRfqs, submittedQuotations, activeOrders] = await Promise.all([
+        prisma.companyService.count({ where: { companyId: userId } }),
+        prisma.serviceRequest.count({ where: { status: "OPEN" } }),
+        prisma.quotation.count({ where: { companyId: userId } }),
+        prisma.serviceOrder.count({
+          where: {
+            contract: { quotation: { companyId: userId } },
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+          },
+        }),
+      ]);
+      return {
+        companyName: company?.companyName ?? null,
+        kycStatus: company?.verificationStatus ?? "PENDING",
+        activeServices,
+        openRfqs,
+        submittedQuotations,
+        activeOrders,
+      };
+    }
+
+    if (role === "ADMIN") {
+      const [totalUsers, totalEvents, publishedEvents, pendingEvents, pendingKyc, openDisputes, ticketsSold] =
+        await Promise.all([
+          prisma.user.count(),
+          prisma.event.count(),
+          prisma.event.count({ where: { status: { in: ["PUBLISHED", "ACTIVE"] } } }),
+          prisma.event.count({ where: { status: "PENDING_APPROVAL" } }),
+          prisma.executionCompany.count({ where: { verificationStatus: "PENDING" } }),
+          prisma.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
+          prisma.ticket.count({ where: { status: { in: ["CONFIRMED", "USED"] } } }),
+        ]);
+      return {
+        totalUsers,
+        totalEvents,
+        publishedEvents,
+        pendingEvents,
+        pendingKyc,
+        openDisputes,
+        ticketsSold,
+      };
+    }
+
+    return undefined;
+  }
+
+  public async applyLogisticsAction(
+    userId: number,
+    userRole: RoleName,
+    input: {
+      eventId: number;
+      items: Array<{
+        serviceId?: number;
+        serviceName: string;
+        category?: string;
+        quantity: number;
+        estimatedCost: number;
+      }>;
+    }
+  ) {
+    const event = await prisma.event.findUnique({
+      where: { id: input.eventId },
+      select: { id: true, title: true, organizerId: true, startAt: true },
+    });
+    if (!event) {
+      throw new AppError(404, "EVENT_NOT_FOUND", "Event not found");
+    }
+    if (event.organizerId !== userId && userRole !== "ADMIN") {
+      throw new AppError(403, "FORBIDDEN", "You do not own this event");
+    }
+
+    const services = await prisma.service.findMany({
+      select: { id: true, name: true, category: { select: { name: true } } },
+      orderBy: { id: "asc" },
+    });
+    if (services.length === 0) {
+      throw new AppError(400, "NO_SERVICES_AVAILABLE", "No platform services configured for RFQs");
+    }
+
+    const now = new Date();
+    const executionDate = event.startAt > now ? event.startAt : new Date(now.getTime() + 7 * 86400000);
+    const deadlineCandidate = new Date(executionDate.getTime() - 86400000);
+    const quotationDeadline =
+      deadlineCandidate > now ? deadlineCandidate : new Date(now.getTime() + 3 * 86400000);
+
+    const createdRfqs = await prisma.$transaction(async (tx) => {
+      const results = [];
+      for (const item of input.items) {
+        const categoryToken = item.category ? item.category.toLowerCase().split("_")[0] : "";
+        const matched =
+          (item.serviceId ? services.find((s) => s.id === item.serviceId) : undefined) ??
+          services.find(
+            (s) =>
+              s.name.toLowerCase().includes(item.serviceName.toLowerCase()) ||
+              (categoryToken.length > 0 && s.category.name.toLowerCase().includes(categoryToken))
+          ) ??
+          services[0];
+
+        const rfq = await tx.serviceRequest.create({
+          data: {
+            organizerId: event.organizerId,
+            eventId: event.id,
+            serviceId: matched.id,
+            title: `${item.serviceName} — ${event.title}`.slice(0, 200),
+            requirementsText: `AI Logistics Plan item: ${item.serviceName} (Qty: ${item.quantity}, Category: ${item.category ?? "LOGISTICS"})`,
+            estimatedBudget: new Prisma.Decimal(item.estimatedCost),
+            executionDate,
+            quotationDeadline,
+            status: "OPEN",
+          },
+          select: { id: true, title: true, status: true, estimatedBudget: true },
+        });
+        results.push({
+          id: rfq.id,
+          title: rfq.title,
+          status: rfq.status,
+          estimatedBudget: Number(rfq.estimatedBudget ?? 0),
+        });
+      }
+      return results;
+    });
+
+    return {
+      eventId: event.id,
+      eventTitle: event.title,
+      createdRfqs,
+    };
   }
 
   private async searchEventsBySlots(slots: NlpChatSlots) {

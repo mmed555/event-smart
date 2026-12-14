@@ -11,7 +11,7 @@ import httpx
 
 from app.config import Settings
 from app.constants import EventFormat
-from app.core.nlp.prompts import build_extraction_prompt
+from app.core.nlp.prompts import build_conversational_prompt, build_extraction_prompt
 from app.core.reference_data import find_category, find_governorate
 from app.schemas.nlp import ConversationMessage, DateRange, ExtractedSlots
 
@@ -98,6 +98,54 @@ def extract_with_gemini(
         if not isinstance(payload, dict):
             raise ExternalProviderError("Unexpected JSON shape from external engine")
         return slots_from_payload(payload)
+    except ExternalProviderError:
+        raise
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ExternalProviderError(type(exc).__name__) from exc
+    finally:
+        if owns_client:
+            http.close()
+
+
+def chat_with_gemini(
+    message: str,
+    history: list[ConversationMessage],
+    settings: Settings,
+    *,
+    locale: str,
+    user_role: str,
+    role_context: dict | None = None,
+    client: httpx.Client | None = None,
+    now: datetime | None = None,
+) -> tuple[str, ExtractedSlots, bool]:
+    """Flexible conversational reply + validated slot extraction via Gemini."""
+    if settings.gemini_api_key is None:
+        raise ExternalProviderError("GEMINI_API_KEY is not configured")
+
+    today_iso = (now or datetime.now(UTC)).date().isoformat()
+    url = f"{settings.gemini_base_url}/models/{settings.gemini_model}:generateContent"
+    prompt = build_conversational_prompt(
+        message, history, today_iso, locale, user_role, role_context
+    )
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+    }
+    headers = {"x-goog-api-key": settings.gemini_api_key.get_secret_value()}
+
+    owns_client = client is None
+    http = client or httpx.Client(timeout=settings.external_timeout_seconds)
+    try:
+        response = http.post(url, json=body, headers=headers)
+        response.raise_for_status()
+        text = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+        payload = json.loads(text)
+        if not isinstance(payload, dict) or not isinstance(payload.get("reply_text"), str):
+            raise ExternalProviderError("Unexpected JSON shape from external chat")
+        slots_raw = payload.get("slots") if isinstance(payload.get("slots"), dict) else {}
+        slots = slots_from_payload(slots_raw)
+        is_search = bool(payload.get("is_search", False))
+        return payload["reply_text"].strip(), slots, is_search
     except ExternalProviderError:
         raise
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
