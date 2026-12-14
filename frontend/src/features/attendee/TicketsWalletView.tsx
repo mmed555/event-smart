@@ -108,44 +108,148 @@ export const TicketsWalletView: React.FC = () => {
 
     const esc = (s: string) =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const isAr = language === 'ar';
+    const locationText = [selectedTicketModal.venue, selectedTicketModal.city]
+      .filter((v) => v && v.trim())
+      .join(' — ');
+    const statusLabel =
+      selectedTicketModal.status === 'Confirmed'
+        ? isAr
+          ? 'صالحة للدخول'
+          : 'VALID ENTRY'
+        : selectedTicketModal.status;
 
     printWin.document.write(`<!DOCTYPE html>
-<html dir="${language === 'ar' ? 'rtl' : 'ltr'}" lang="${language}">
+<html dir="${isAr ? 'rtl' : 'ltr'}" lang="${language}">
 <head>
   <meta charset="utf-8" />
   <title>${esc(selectedTicketModal.eventTitle)} — ${esc(readableCode)}</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; }
-    .card { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; overflow: hidden; }
-    .header { background: #0f172a; color: #fff; padding: 24px; }
-    .tier { display: inline-block; background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
-    h1 { margin: 12px 0 8px; font-size: 20px; }
-    .meta { font-size: 13px; color: #cbd5e1; }
-    .body { padding: 24px; text-align: center; }
-    .code { display: inline-block; margin-top: 12px; padding: 6px 14px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; font-family: monospace; font-weight: 700; font-size: 13px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; text-align: start; background: #f8fafc; padding: 14px; border-radius: 12px; font-size: 12px; }
-    .label { color: #64748b; font-size: 11px; }
-    .val { font-weight: 700; margin-top: 2px; }
+    @page { size: auto; margin: 14mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+      font-family: 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+      margin: 0; padding: 28px 16px; background: #f1f5f9; color: #0f172a;
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .ticket {
+      width: 100%; max-width: 540px; background: #ffffff;
+      border: 1px solid #cbd5e1; border-radius: 22px; overflow: hidden;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+    }
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1e3a8a 100%);
+      color: #ffffff; padding: 24px 26px;
+    }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #93c5fd; }
+    .badges { display: flex; gap: 8px; align-items: center; }
+    .tier {
+      background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    }
+    .status {
+      background: #dcfce7; color: #166534;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    }
+    h1 { margin: 14px 0 12px; font-size: 22px; line-height: 1.3; font-weight: 800; }
+    .meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16); padding-top: 12px; font-size: 12px;
+    }
+    .meta-label { color: #94a3b8; font-size: 10px; font-weight: 700; margin-bottom: 3px; }
+    .meta-val { color: #f8fafc; font-weight: 700; }
+    .divider {
+      position: relative; display: flex; align-items: center; padding: 8px 0; background: #fff;
+    }
+    .notch {
+      width: 22px; height: 22px; border-radius: 50%; background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+    }
+    .notch-start { margin-inline-start: -12px; }
+    .notch-end { margin-inline-end: -12px; }
+    .dashed { flex: 1; border-top: 2px dashed #cbd5e1; margin: 0 10px; }
+    .body { padding: 18px 26px 24px; text-align: center; }
+    .qr-box {
+      display: inline-block; padding: 14px; border: 1px solid #e2e8f0;
+      border-radius: 18px; background: #ffffff;
+    }
+    .code-label { margin-top: 14px; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .code {
+      display: inline-block; margin-top: 5px; padding: 7px 16px;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; font-size: 14px; color: #0f172a;
+    }
+    .info-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-top: 18px; background: #f8fafc; border: 1px solid #e2e8f0;
+      padding: 12px; border-radius: 14px; font-size: 12px; text-align: center;
+    }
+    .info-label { color: #64748b; font-size: 10px; font-weight: 700; }
+    .info-val { font-weight: 800; color: #0f172a; margin-top: 3px; }
+    .security {
+      margin-top: 14px; padding: 9px 12px; border-radius: 10px;
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      font-size: 11px; font-weight: 700;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .ticket { box-shadow: none; border-color: #cbd5e1; }
+      .notch { background: #ffffff; }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="ticket">
     <div class="header">
-      <span class="tier">${esc(selectedTicketModal.tierName)}</span>
+      <div class="top-row">
+        <span class="brand">EVIQ · SMART EVENT</span>
+        <div class="badges">
+          <span class="tier">${esc(selectedTicketModal.tierName)}</span>
+          <span class="status">${esc(statusLabel)}</span>
+        </div>
+      </div>
       <h1>${esc(selectedTicketModal.eventTitle)}</h1>
-      <div class="meta">${esc(selectedTicketModal.eventDate)} · ${esc(selectedTicketModal.eventTime || '')}</div>
-      <div class="meta">${esc(selectedTicketModal.venue)}, ${esc(selectedTicketModal.city)}</div>
+      <div class="meta-grid">
+        <div>
+          <div class="meta-label">${isAr ? 'التاريخ والوقت' : 'Date & Time'}</div>
+          <div class="meta-val">${esc(selectedTicketModal.eventDate)}${selectedTicketModal.eventTime ? ` · ${esc(selectedTicketModal.eventTime)}` : ''}</div>
+        </div>
+        <div>
+          <div class="meta-label">${isAr ? 'المكان' : 'Venue'}</div>
+          <div class="meta-val">${esc(locationText || (isAr ? 'يُحدد لاحقاً' : 'TBA'))}</div>
+        </div>
+      </div>
+    </div>
+    <div class="divider">
+      <div class="notch notch-start"></div>
+      <div class="dashed"></div>
+      <div class="notch notch-end"></div>
     </div>
     <div class="body">
-      ${qrHtml}
+      <div class="qr-box">${qrHtml}</div>
+      <div class="code-label">${isAr ? 'رمز التذكرة المعتمد' : 'Verified Ticket Code'}</div>
       <div class="code">${esc(readableCode)}</div>
-      <div class="grid">
-        <div><div class="label">${language === 'ar' ? 'الحضور' : 'Attendee'}</div><div class="val">${esc(selectedTicketModal.attendeeName)}</div></div>
-        <div><div class="label">${language === 'ar' ? 'المقعد / الفئة' : 'Seat / Tier'}</div><div class="val">${esc(selectedTicketModal.seat || selectedTicketModal.tierName)}</div></div>
+      <div class="info-grid">
+        <div>
+          <div class="info-label">${isAr ? 'الحضور' : 'Attendee'}</div>
+          <div class="info-val">${esc(selectedTicketModal.attendeeName || '—')}</div>
+        </div>
+        <div>
+          <div class="info-label">${isAr ? 'المقعد / الفئة' : 'Seat / Tier'}</div>
+          <div class="info-val">${esc(selectedTicketModal.seat || selectedTicketModal.tierName)}</div>
+        </div>
+        <div>
+          <div class="info-label">${isAr ? 'البوابة' : 'Gate'}</div>
+          <div class="info-val">${esc(selectedTicketModal.gate || (isAr ? 'الرئيسية' : 'Main'))}</div>
+        </div>
+      </div>
+      <div class="security">
+        ${isAr ? 'تذكرة مشفّرة ومحمية ضد إعادة الاستخدام (Anti-Replay) عبر بوابة Smart Event' : 'Cryptographically signed & Anti-Replay protected by Smart Event Gate'}
       </div>
     </div>
   </div>
-  <script>window.onload = function() { window.print(); };</script>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 150); };</script>
 </body>
 </html>`);
     printWin.document.close();
