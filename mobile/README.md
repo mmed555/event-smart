@@ -9,7 +9,7 @@
 يحتاج المشروع Flutter 3.35 أو أحدث.
 
 ```bash
-cd eviq_mobile
+cd mobile
 flutter create . --platforms android --org com.eviq   # يولّد مجلد android دون أن يلمس ملفاتنا
 flutter pub get
 flutter run                                           # وضع العرض: بيانات تجريبية بلا خادم
@@ -22,10 +22,10 @@ flutter run                                           # وضع العرض: بي�
 ### الربط بالخادم الحقيقي
 
 ```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000
 ```
 
-خادم الفريق يعمل افتراضيًا على المنفذ 4000 وكل مساراته تحت `/api/v1`، والتطبيق يضيف `/api/v1` إن لم تكتبه. كل استجابة بالشكل الموحّد `{ success, data, meta, error }`، ورسالة الخطأ المعروضة هي `error.message`.
+خادم المشروع يعمل افتراضيًا على المنفذ `5000` (و`http://localhost:5000` عند التشغيل عبر `flutter run -d chrome`) وكل مساراته تحت `/api/v1`، والتطبيق يضيف `/api/v1` إن لم تكتبه. كل استجابة بالشكل الموحّد `{ success, data, meta, error }`، ورسالة الخطأ المعروضة هي `error.message`.
 
 `10.0.2.2` هو عنوان جهازك من داخل محاكي أندرويد. على هاتف حقيقي استخدم عنوان IP الجهاز على الشبكة نفسها. وإذا كان Socket.IO على عنوان مختلف فأضف `--dart-define=SOCKET_URL=...`.
 
