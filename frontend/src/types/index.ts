@@ -171,6 +171,24 @@ export interface AISlots {
   format?: EventFormat;
 }
 
+export interface AISuggestedLogisticsItem {
+  serviceId?: number;
+  serviceName: string;
+  category?: string;
+  quantity: number;
+  estimatedCost: number;
+  priority?: string;
+}
+
+export interface AISuggestedAction {
+  type: 'APPLY_LOGISTICS_PLAN';
+  eventId: number;
+  eventTitle: string;
+  estimatedTotal: number;
+  items: AISuggestedLogisticsItem[];
+  applied?: boolean;
+}
+
 export interface AIChatMessage {
   id: string;
   sender: 'user' | 'ai';
@@ -178,6 +196,7 @@ export interface AIChatMessage {
   timestamp: string;
   suggestedEventIds?: number[];
   extractedSlots?: AISlots;
+  suggestedAction?: AISuggestedAction;
 }
 
 export interface UserProfile {

@@ -48,6 +48,7 @@ export const fastapiNlpDataSchema = z.object({
     .optional(),
   is_complete: z.boolean().optional(),
   missing_slots: z.array(z.string()).optional(),
+  suggested_action: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export type FastapiUserRole = "ATTENDEE" | "ORGANIZER" | "VENDOR" | "ADMIN";
@@ -60,6 +61,14 @@ export function toFastapiChatRequest(
   const locale =
     payload.language === "ar" || payload.language === "en" ? payload.language : "ar";
 
+  const slotsPayload: Record<string, unknown> = {};
+  if (payload.currentSlots?.category) slotsPayload.category = payload.currentSlots.category;
+  if (payload.currentSlots?.city) slotsPayload.city = payload.currentSlots.city;
+  if (payload.currentSlots?.format) slotsPayload.format = payload.currentSlots.format;
+  if (typeof payload.currentSlots?.maxBudget === "number") {
+    slotsPayload.maxBudget = payload.currentSlots.maxBudget;
+  }
+
   return {
     session_id: sessionId,
     message: payload.message,
@@ -68,7 +77,9 @@ export function toFastapiChatRequest(
       sender: m.sender === "assistant" ? "ASSISTANT" : "USER",
       text: m.text,
     })),
+    ...(Object.keys(slotsPayload).length > 0 ? { current_slots: slotsPayload } : {}),
     ...(userRole ? { user_role: userRole } : {}),
+    ...(payload.roleContext ? { role_context: payload.roleContext } : {}),
   };
 }
 
@@ -115,6 +126,7 @@ export function mapFastapiNlpToInternal(
     reply: data.reply_text,
     slots,
     intent: data.is_complete === false ? "SEARCH" : "SEARCH",
+    ...(data.suggested_action ? { suggestedAction: data.suggested_action } : {}),
   };
 }
 
@@ -401,6 +413,7 @@ export function presentPublicChatResponse(result: {
   degraded: boolean;
   assistantMode?: string;
   role?: string;
+  suggestedAction?: Record<string, unknown>;
 }) {
   const extractedSlots: Record<string, unknown> = {};
   if (result.slots.category) extractedSlots.category = result.slots.category;
@@ -422,5 +435,6 @@ export function presentPublicChatResponse(result: {
     degraded: result.degraded,
     ...(result.assistantMode ? { assistantMode: result.assistantMode } : {}),
     ...(result.role ? { role: result.role } : {}),
+    ...(result.suggestedAction ? { suggestedAction: result.suggestedAction } : {}),
   };
 }

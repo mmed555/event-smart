@@ -12,11 +12,31 @@ from app.utils.arabic_preprocessor import normalize_arabic, preprocess_text
 _SHORT_KEYWORD_LENGTH = 3
 
 _FORMAT_KEYWORDS: tuple[tuple[EventFormat, tuple[str, ...]], ...] = (
-    (EventFormat.HYBRID, ("هجين", "هايبرد", "hybrid")),
-    (EventFormat.ONLINE, ("اونلاين", "اون لاين", "online", "عن بعد", "virtual", "افتراضي")),
+    (EventFormat.HYBRID, ("هجين", "هجينة", "هايبرد", "hybrid")),
+    (
+        EventFormat.ONLINE,
+        ("اونلاين", "اون لاين", "اوه لاين", "online", "عن بعد", "virtual", "افتراضي", "remote"),
+    ),
     (
         EventFormat.IN_PERSON,
-        ("حضوري", "حضورية", "in person", "in-person", "onsite", "face to face"),
+        (
+            "حضوري",
+            "حضورية",
+            "من المقر",
+            "في المقر",
+            "بالمقر",
+            "في المكان",
+            "في الموقع",
+            "وجها لوجه",
+            "اوفلاين",
+            "اوف لاين",
+            "offline",
+            "physical",
+            "in person",
+            "in-person",
+            "onsite",
+            "face to face",
+        ),
     ),
 )
 _FREE_KEYWORDS = ("مجاني", "مجانا", "ببلاش", "بلاش", "free")
