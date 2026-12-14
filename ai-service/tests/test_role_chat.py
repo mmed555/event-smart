@@ -162,3 +162,18 @@ def test_organizer_logistics_plan_and_status_tracking(client):
     assert "RFQ #44" in status_res["reply_text"]
     assert "OPEN" in status_res["reply_text"]
 
+
+def test_platform_faq_questions_answer_directly(client):
+    res = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_faq_1",
+            "message": "ازاي احجز تذكرة؟",
+            "history": [],
+            "locale": "ar",
+        },
+    ).json()["data"]
+    assert "QR" in res["reply_text"]
+    assert res["is_complete"] is True
+
+

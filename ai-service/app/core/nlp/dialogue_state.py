@@ -6,7 +6,11 @@ from datetime import datetime
 from app.config import Settings, get_settings
 from app.constants import REQUIRED_SLOTS, ChatSender
 from app.core.messages import translate
-from app.core.nlp.external_provider import ExternalProviderError, extract_with_gemini
+from app.core.nlp.external_provider import (
+    ExternalProviderError,
+    chat_with_gemini,
+    extract_with_gemini,
+)
 from app.core.nlp.slot_extractor import extract_slots
 from app.core.reference_data import find_category
 from app.schemas.nlp import ChatRequest, ChatResponseData, ExtractedSlots, QueryFilters
@@ -414,6 +418,45 @@ def _format_role_data_reply(
     return _role_capabilities_reply(role, locale), None
 
 
+_FAQ_HANDLERS: tuple[tuple[tuple[str, ...], str, str], ...] = (
+    (
+        ("احجز", "حجز", "تذكرة", "تذاكر", "ادفع", "دفع", "book", "ticket", "pay", "checkout"),
+        "لحجز تذكرة: افتح صفحة الفعالية واضغط «احجز الآن»، اختر فئة التذكرة والكمية،"
+        " وأكمل الدفع لتظهر تذكرتك برمز QR في قسم «تذاكري».",
+        "To book tickets: open an event page, click Book Now, select your tier and quantity,"
+        " and complete checkout. Your signed QR ticket will appear in My Tickets.",
+    ),
+    (
+        ("الغي", "الغاء", "اكنسل", "استرداد", "cancel", "refund"),
+        "يمكنك إلغاء الحجز من صفحة «تذاكري» قبل موعد الفعالية،"
+        " وسيتم تحرير المقاعد وتحديث حالة الحجز فوراً.",
+        "You can cancel an eligible booking from My Tickets before the event starts;"
+        " seats are released and your booking status updates immediately.",
+    ),
+    (
+        ("qr", "باركود", "دخول", "بوابة", "ماسح", "check-in", "checkin", "scan"),
+        "كل تذكرة تحتوي على رمز QR مشفّر ضد التكرار؛"
+        " عند البوابة يمسحه المنظّم مرة واحدة فقط لتأكيد الدخول لحظياً.",
+        "Each ticket has a tamper-proof signed QR code. At the gate, the organizer scans it"
+        " once for instant atomic check-in.",
+    ),
+    (
+        ("توثيق", "kyc", "سجل تجاري", "بطاقة ضريبية", "verify", "documents"),
+        "لتوثيق حساب المورّد: ارفع السجل التجاري والبطاقة الضريبية من تبويب «التوثيق»"
+        " ليراجعها السوبر أدمن ويفعّل حسابك لتقديم عروض الأسعار.",
+        "For Vendor KYC: upload your commercial register and tax card in the Verification tab;"
+        " once approved by Super Admin, you can submit RFQ quotations.",
+    ),
+)
+
+
+def _match_faq_reply(text_norm: str, locale: str) -> str | None:
+    for keywords, ar_reply, en_reply in _FAQ_HANDLERS:
+        if any(normalize_arabic(kw) in text_norm for kw in keywords):
+            return ar_reply if locale == "ar" else en_reply
+    return None
+
+
 def _pick_non_repeating_question(
     missing: list[str], request: ChatRequest, locale: str
 ) -> str:
@@ -485,7 +528,47 @@ def chat_with_user(
             suggested_action=suggested_action,
         )
 
-    # 3. Attendee discovery flow (with anti-loop protection)
+    # 3. Handle platform/general FAQ questions directly instead of forcing slots
+    faq_reply = _match_faq_reply(text_norm, locale)
+    if faq_reply and not _matches_any(text_norm, _PUBLIC_SEARCH_KEYWORDS):
+        slots = _resolve_slots(request, settings, now)
+        return ChatResponseData(
+            is_complete=True,
+            missing_slots=[],
+            extracted_slots=slots,
+            reply_text=faq_reply,
+            query_filters=build_query_filters(slots),
+        )
+
+    # 4. If external LLM (Gemini) is enabled, use flexible conversational generation
+    if settings.external_enabled:
+        try:
+            base_slots = collect_local_slots(request, now)
+            reply_text, ext_slots, _is_search = chat_with_gemini(
+                request.message,
+                request.history,
+                settings,
+                locale=locale,
+                user_role=role,
+                role_context=request.role_context,
+                now=now,
+            )
+            merged_slots = merge_slots(base_slots, ext_slots)
+            missing = find_missing_slots(merged_slots)
+            return ChatResponseData(
+                is_complete=not missing,
+                missing_slots=missing,
+                extracted_slots=merged_slots,
+                reply_text=reply_text,
+                query_filters=build_query_filters(merged_slots),
+            )
+        except ExternalProviderError as exc:
+            logger.warning(
+                "external chat failed, falling back to local",
+                extra={"reason": str(exc)},
+            )
+
+    # 5. Attendee discovery flow (offline fallback with anti-loop protection)
     slots = _resolve_slots(request, settings, now)
     missing = find_missing_slots(slots)
 
