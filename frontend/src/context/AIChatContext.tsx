@@ -25,8 +25,33 @@ interface AIChatContextType {
 const AIChatContext = createContext<AIChatContextType | null>(null);
 
 export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  useApp();
+  const { currentUser } = useApp();
   const { language } = useI18n();
+  const activeRole = (currentUser?.role || 'attendee').toLowerCase();
+
+  const buildWelcomeText = useCallback(
+    (lang: 'ar' | 'en', role: string) => {
+      if (role === 'organizer') {
+        return lang === 'ar'
+          ? 'أهلاً بك في وضع المنظّم! أقدر أساعدك في متابعة فعالياتك النشطة، ملخص المبيعات والإيرادات، وتخطيط اللوجستيات وطلبات عروض الأسعار.'
+          : 'Welcome to Organizer mode! I can help you check active events, sales & revenue summaries, logistics planning, and RFQs.';
+      }
+      if (role === 'vendor') {
+        return lang === 'ar'
+          ? 'أهلاً بك في وضع المورّد! أقدر أساعدك في متابعة حالة التوثيق (KYC)، كتالوج خدماتك، طلبات التسعير المفتوحة، وأوامر التنفيذ.'
+          : 'Welcome to Vendor mode! I can help you check your KYC status, service catalog, open RFQs, and active service orders.';
+      }
+      if (role === 'admin') {
+        return lang === 'ar'
+          ? 'أهلاً بك في وضع الإدارة! أقدر ألخّص لك مؤشرات المنصة، الفعاليات وطلبات التوثيق المعلّقة، والنزاعات المفتوحة.'
+          : 'Welcome to Admin mode! I can summarize platform KPIs, pending event/KYC reviews, and open disputes.';
+      }
+      return lang === 'ar'
+        ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
+        : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.';
+    },
+    []
+  );
 
   const [isFloatingOpen, setIsFloatingOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
@@ -40,30 +65,40 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     {
       id: 'init-msg-1',
       sender: 'ai',
-      text:
-        language === 'ar'
-          ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
-          : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.',
+      text: buildWelcomeText(language === 'ar' ? 'ar' : 'en', activeRole),
       timestamp: '10:00 AM',
     },
   ]);
 
-  // Update initial message language if only 1 message exists
+  // Reset session and update greeting when language or active user role changes
+  const prevRoleRef = useRef<string>(activeRole);
   useEffect(() => {
+    const lang = language === 'ar' ? 'ar' : 'en';
+    if (prevRoleRef.current !== activeRole) {
+      prevRoleRef.current = activeRole;
+      sessionIdRef.current = undefined;
+      setExtractedSlots({});
+      setMessages([
+        {
+          id: 'init-msg-1',
+          sender: 'ai',
+          text: buildWelcomeText(lang, activeRole),
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+      return;
+    }
     if (messages.length === 1 && messages[0].id === 'init-msg-1') {
       setMessages([
         {
           id: 'init-msg-1',
           sender: 'ai',
-          text:
-            language === 'ar'
-              ? 'أهلاً بك! أنا إيفيك (Eviq)، مساعدك الذكي لاكتشاف الفعاليات وحجز التذاكر. أخبرني بما تبحث عنه بالعربية أو الإنجليزية — مثل مجالك المفضل، ميزانيتك، أو مدينتك.'
-              : 'Hello! I am Eviq, your AI Event Assistant. Tell me what kind of events you are looking for in English or Egyptian Arabic — such as your favorite topic, budget limit, or city.',
+          text: buildWelcomeText(lang, activeRole),
           timestamp: '10:00 AM',
         },
       ]);
     }
-  }, [language]);
+  }, [language, activeRole, buildWelcomeText]);
 
   // Temporary robot state triggers (e.g. wave for 3s then return to idle)
   const triggerRobotInteraction = useCallback((state: RobotState = 'wave') => {
@@ -126,10 +161,15 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setRobotState('point');
 
     try {
+      const hasArabic = /[\u0600-\u06FF]/.test(text);
+      const hasLatin = /[A-Za-z]/.test(text);
+      const messageLanguage =
+        hasArabic && !hasLatin ? 'ar' : hasLatin && !hasArabic ? 'en' : language === 'ar' ? 'ar' : 'en';
+
       const response = await aiService.sendMessage({
         message: text,
-        language: language === 'ar' ? 'ar' : 'en',
-        currentSlots: extractedSlots,
+        language: messageLanguage,
+        currentSlots: activeRole === 'attendee' ? extractedSlots : {},
         ...(sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
       });
       if (response.sessionId) {

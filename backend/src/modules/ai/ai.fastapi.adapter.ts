@@ -69,6 +69,7 @@ export function toFastapiChatRequest(
       text: m.text,
     })),
     ...(userRole ? { user_role: userRole } : {}),
+    ...(payload.roleContext ? { role_context: payload.roleContext } : {}),
   };
 }
 

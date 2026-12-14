@@ -48,6 +48,7 @@ export const nlpChatRequestSchema = z.object({
     categories: z.array(z.string().max(100)).max(50),
     cities: z.array(z.string().max(100)).max(50),
   }),
+  roleContext: z.record(z.string(), z.unknown()).optional(),
 });
 export type NlpChatRequest = z.infer<typeof nlpChatRequestSchema>;
 

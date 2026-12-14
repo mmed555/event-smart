@@ -153,16 +153,19 @@ export class AiService {
       text: m.messageText,
     }));
 
-    // Extract current slots from latest assistant message with slots (if any)
-    const lastAssistantWithSlots = [...historyMessages]
-      .reverse()
-      .find(
-        (m) =>
-          m.sender === "ASSISTANT" &&
-          m.extractedSlotsJson &&
-          typeof m.extractedSlotsJson === "object" &&
-          !("fallback" in (m.extractedSlotsJson as Record<string, unknown>))
-      );
+    // Extract current slots from latest assistant message with slots (Attendee discovery only)
+    const lastAssistantWithSlots =
+      role === "ATTENDEE"
+        ? [...historyMessages]
+            .reverse()
+            .find(
+              (m) =>
+                m.sender === "ASSISTANT" &&
+                m.extractedSlotsJson &&
+                typeof m.extractedSlotsJson === "object" &&
+                !("fallback" in (m.extractedSlotsJson as Record<string, unknown>))
+            )
+        : undefined;
 
     const currentSlots: NlpChatSlots = {
       ...((lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {}),
@@ -193,6 +196,8 @@ export class AiService {
             ? "admin"
             : "attendee";
 
+    const roleContext = await this.buildRoleContext(userId, role);
+
     // 5. Try calling AI service with graceful fallback
     try {
       const nlpRes = await aiClient.postNlpChat(
@@ -202,6 +207,7 @@ export class AiService {
           history,
           currentSlots,
           reference: { categories, cities },
+          ...(roleContext ? { roleContext } : {}),
           sessionId: conversation.sessionId,
           ...(role ? { userRole: role } : {}),
         },
@@ -253,8 +259,12 @@ export class AiService {
         data: { updatedAt: new Date() },
       });
 
-      // Execute backend event search using validated slots
-      const matchingEvents = await this.searchEventsBySlots(validatedSlots);
+      // Execute backend event search only for Attendee discovery (or explicit search slots)
+      const hasSearchSlots = Object.keys(validatedSlots).length > 0;
+      const matchingEvents =
+        role === "ATTENDEE" || hasSearchSlots
+          ? await this.searchEventsBySlots(validatedSlots)
+          : [];
 
       return presentPublicChatResponse({
         sessionId: conversation.sessionId,
@@ -304,6 +314,91 @@ export class AiService {
         role: role ? role.toLowerCase() : undefined,
       });
     }
+  }
+
+  private async buildRoleContext(
+    userId: number | undefined,
+    role: RoleName
+  ): Promise<Record<string, unknown> | undefined> {
+    if (role === "ORGANIZER" && userId !== undefined) {
+      const [events, openRfqs, revenueAgg] = await Promise.all([
+        prisma.event.findMany({
+          where: { organizerId: userId },
+          select: { title: true, status: true },
+          orderBy: { startAt: "asc" },
+        }),
+        prisma.serviceRequest.count({ where: { organizerId: userId, status: "OPEN" } }),
+        prisma.booking.aggregate({
+          where: { event: { organizerId: userId }, status: "CONFIRMED" },
+          _sum: { totalAmount: true },
+        }),
+      ]);
+      const ticketsSold = await prisma.ticket.count({
+        where: { booking: { event: { organizerId: userId }, status: "CONFIRMED" } },
+      });
+      const activeEventTitles = events
+        .filter((e: { status: string }) => e.status === "PUBLISHED" || e.status === "ACTIVE")
+        .map((e: { title: string }) => e.title)
+        .slice(0, 5);
+      const pendingEvents = events.filter(
+        (e: { status: string }) => e.status === "PENDING_APPROVAL"
+      ).length;
+      return {
+        totalEvents: events.length,
+        pendingEvents,
+        activeEventTitles,
+        ticketsSold,
+        totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
+        openRfqs,
+      };
+    }
+
+    if (role === "VENDOR" && userId !== undefined) {
+      const company = await prisma.executionCompany.findUnique({
+        where: { userId },
+        select: { companyName: true, verificationStatus: true },
+      });
+      const [activeServices, openRfqs, submittedQuotations, activeOrders] = await Promise.all([
+        prisma.companyService.count({ where: { companyId: userId } }),
+        prisma.serviceRequest.count({ where: { status: "OPEN" } }),
+        prisma.quotation.count({ where: { companyId: userId } }),
+        prisma.serviceOrder.count({
+          where: { companyId: userId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+        }),
+      ]);
+      return {
+        companyName: company?.companyName ?? null,
+        kycStatus: company?.verificationStatus ?? "PENDING",
+        activeServices,
+        openRfqs,
+        submittedQuotations,
+        activeOrders,
+      };
+    }
+
+    if (role === "ADMIN") {
+      const [totalUsers, totalEvents, publishedEvents, pendingEvents, pendingKyc, openDisputes, ticketsSold] =
+        await Promise.all([
+          prisma.user.count(),
+          prisma.event.count(),
+          prisma.event.count({ where: { status: { in: ["PUBLISHED", "ACTIVE"] } } }),
+          prisma.event.count({ where: { status: "PENDING_APPROVAL" } }),
+          prisma.executionCompany.count({ where: { verificationStatus: "PENDING" } }),
+          prisma.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
+          prisma.ticket.count({ where: { status: { in: ["CONFIRMED", "USED"] } } }),
+        ]);
+      return {
+        totalUsers,
+        totalEvents,
+        publishedEvents,
+        pendingEvents,
+        pendingKyc,
+        openDisputes,
+        ticketsSold,
+      };
+    }
+
+    return undefined;
   }
 
   private async searchEventsBySlots(slots: NlpChatSlots) {

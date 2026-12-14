@@ -1,6 +1,7 @@
 """Contracts for POST /internal/v1/nlp/chat (AI-01 & AI-02)."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +33,8 @@ class ChatRequest(BaseModel):
         description="ATTENDEE | ORGANIZER | VENDOR | ADMIN",
         max_length=32,
     )
+    # Optional role-scoped DB summary injected by Node backend (read-only advisory context).
+    role_context: dict[str, Any] | None = Field(default=None)
 
 
 class DateRange(BaseModel):
