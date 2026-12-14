@@ -18,8 +18,32 @@ import {
   ShieldCheck,
   X,
   Lock,
+  Copy,
+  Check,
 } from 'lucide-react';
 import clsx from 'clsx';
+
+function getReadableTicketCode(qrToken: string, fallbackId: string): string {
+  if (!qrToken) return fallbackId;
+  if (qrToken.includes('.') && qrToken.length > 32) {
+    try {
+      const payload = JSON.parse(atob(qrToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload && typeof payload.code === 'string' && payload.code.trim()) {
+        return payload.code.trim();
+      }
+    } catch {
+      // fall through to short masked token
+    }
+    return `${qrToken.slice(0, 8)}…${qrToken.slice(-6)}`;
+  }
+  return qrToken;
+}
+
+function formatIcsDate(dateStr: string, timeStr?: string): string {
+  const parsed = new Date(`${dateStr} ${timeStr || '09:00'}`);
+  const dt = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  return dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
 
 type TabType = 'all' | 'past' | 'upcoming';
 
@@ -38,6 +62,7 @@ export const TicketsWalletView: React.FC = () => {
   });
 
   const [selectedTicketModal, setSelectedTicketModal] = useState<DigitalTicket | null>(null);
+  const [copiedToken, setCopiedToken] = useState(false);
 
   const toggleExpand = (bookingId: string) => {
     setExpandedBookings((prev) => ({
@@ -46,20 +71,126 @@ export const TicketsWalletView: React.FC = () => {
     }));
   };
 
+  const handleCopyToken = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopiedToken(true);
+      setTimeout(() => setCopiedToken(false), 2000);
+      showToast(
+        language === 'ar' ? 'تم نسخ رمز التذكرة' : 'Ticket token copied',
+        'ok'
+      );
+    } catch {
+      showToast(
+        language === 'ar' ? 'تعذر النسخ التلقائي' : 'Could not copy token',
+        'err'
+      );
+    }
+  };
+
   const handleDownloadPDF = () => {
-    showToast(
-      language === 'ar'
-        ? 'تم تحميل تذكرة الـ PDF الرقمية بنجاح'
-        : 'Digital ticket PDF generated for download',
-      'ok'
-    );
+    if (!selectedTicketModal) return;
+    const printWin = window.open('', '_blank', 'width=720,height=900');
+    if (!printWin) {
+      showToast(
+        language === 'ar'
+          ? 'يرجى السماح بالنوافذ المنبثقة لحفظ التذكرة كملف PDF'
+          : 'Please allow pop-ups to export the ticket as PDF',
+        'err'
+      );
+      return;
+    }
+
+    const readableCode = selectedTicketModal.ticketCode || getReadableTicketCode(selectedTicketModal.qrToken, selectedTicketModal.id);
+    const qrHtml = selectedTicketModal.qrImageDataUrl
+      ? `<img src="${selectedTicketModal.qrImageDataUrl}" alt="QR Code" style="width:180px;height:180px;display:block;margin:0 auto;" />`
+      : `<div style="padding:16px;border:1px dashed #cbd5e1;border-radius:12px;font-family:monospace;font-size:12px;word-break:break-all;">${readableCode}</div>`;
+
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    printWin.document.write(`<!DOCTYPE html>
+<html dir="${language === 'ar' ? 'rtl' : 'ltr'}" lang="${language}">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(selectedTicketModal.eventTitle)} — ${esc(readableCode)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; }
+    .card { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; overflow: hidden; }
+    .header { background: #0f172a; color: #fff; padding: 24px; }
+    .tier { display: inline-block; background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    h1 { margin: 12px 0 8px; font-size: 20px; }
+    .meta { font-size: 13px; color: #cbd5e1; }
+    .body { padding: 24px; text-align: center; }
+    .code { display: inline-block; margin-top: 12px; padding: 6px 14px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; font-family: monospace; font-weight: 700; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; text-align: start; background: #f8fafc; padding: 14px; border-radius: 12px; font-size: 12px; }
+    .label { color: #64748b; font-size: 11px; }
+    .val { font-weight: 700; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <span class="tier">${esc(selectedTicketModal.tierName)}</span>
+      <h1>${esc(selectedTicketModal.eventTitle)}</h1>
+      <div class="meta">${esc(selectedTicketModal.eventDate)} · ${esc(selectedTicketModal.eventTime || '')}</div>
+      <div class="meta">${esc(selectedTicketModal.venue)}, ${esc(selectedTicketModal.city)}</div>
+    </div>
+    <div class="body">
+      ${qrHtml}
+      <div class="code">${esc(readableCode)}</div>
+      <div class="grid">
+        <div><div class="label">${language === 'ar' ? 'الحضور' : 'Attendee'}</div><div class="val">${esc(selectedTicketModal.attendeeName)}</div></div>
+        <div><div class="label">${language === 'ar' ? 'المقعد / الفئة' : 'Seat / Tier'}</div><div class="val">${esc(selectedTicketModal.seat || selectedTicketModal.tierName)}</div></div>
+      </div>
+    </div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    printWin.document.close();
   };
 
   const handleAddToCalendar = () => {
+    if (!selectedTicketModal) return;
+    const dtStart = formatIcsDate(selectedTicketModal.eventDate, selectedTicketModal.eventTime);
+    const startMs = new Date(`${selectedTicketModal.eventDate} ${selectedTicketModal.eventTime || '09:00'}`).getTime();
+    const dtEnd = new Date((Number.isNaN(startMs) ? Date.now() : startMs) + 2 * 3600 * 1000)
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
+    const readableCode = selectedTicketModal.ticketCode || getReadableTicketCode(selectedTicketModal.qrToken, selectedTicketModal.id);
+
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Smart Event Eviq//Tickets//EN',
+      'BEGIN:VEVENT',
+      `UID:${selectedTicketModal.id}@eviq.smartevent`,
+      `DTSTAMP:${dtStart}`,
+      `DTSTART:${dtStart}`,
+      `DTEND:${dtEnd}`,
+      `SUMMARY:${selectedTicketModal.eventTitle}`,
+      `LOCATION:${selectedTicketModal.venue}, ${selectedTicketModal.city}`,
+      `DESCRIPTION:Ticket: ${readableCode} (${selectedTicketModal.tierName})`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${selectedTicketModal.eventTitle.replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g, '_')}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
     showToast(
       language === 'ar'
-        ? 'تمت إضافة الفعالية إلى تقويم Google'
-        : 'Event added to Google Calendar',
+        ? 'تم تحميل ملف التقويم (.ics) بنجاح'
+        : 'Calendar event (.ics) downloaded',
       'ok'
     );
   };
@@ -358,7 +489,7 @@ export const TicketsWalletView: React.FC = () => {
                                 </span>
                               </div>
                               <div className="font-mono text-xs font-black text-slate-900 tracking-tight mt-1 truncate">
-                                {tkt.qrToken || tkt.id}
+                                {tkt.ticketCode || getReadableTicketCode(tkt.qrToken, tkt.id)}
                               </div>
                               <div className="text-[11px] font-semibold text-slate-500 mt-0.5">
                                 {tkt.tierName}
@@ -484,13 +615,23 @@ export const TicketsWalletView: React.FC = () => {
               </div>
 
               {/* Cryptographic Token */}
-              <div className="mt-2.5">
+              <div className="mt-2.5 w-full max-w-full">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                   {t('Cryptographic Token ID')}
                 </span>
-                <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-3 py-1 rounded-md mt-1 inline-block">
-                  {selectedTicketModal.qrToken}
-                </span>
+                <div className="mt-1 inline-flex items-center gap-2 max-w-full bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg">
+                  <span className="font-mono text-xs font-bold text-slate-800 truncate">
+                    {selectedTicketModal.ticketCode || getReadableTicketCode(selectedTicketModal.qrToken, selectedTicketModal.id)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyToken(selectedTicketModal.qrToken)}
+                    title={language === 'ar' ? 'نسخ الرمز الكامل' : 'Copy full token'}
+                    className="text-slate-500 hover:text-indigo-600 transition-colors shrink-0"
+                  >
+                    {copiedToken ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                  </button>
+                </div>
               </div>
 
               {/* Gate & Seat Meta */}
