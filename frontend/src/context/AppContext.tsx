@@ -289,7 +289,7 @@ interface AppContextType {
   selectedCommandCenterEventId: number;
   setSelectedCommandCenterEventId: (id: number) => void;
   organizerEvents: EventItem[];
-  refreshOrganizerEvents: () => Promise<void>;
+  refreshOrganizerEvents: (focusEventId?: number) => Promise<void>;
   publishOrganizerEvent: (eventId: number) => Promise<void>;
   submitEventForApproval: (
     eventData: Partial<EventItem> & Record<string, unknown>
@@ -952,14 +952,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [organizerMarketplaceVendors, setOrganizerMarketplaceVendors] = useState<OrganizerMarketplaceVendor[]>([]);
   const [selectedCommandCenterEventId, setSelectedCommandCenterEventId] = useState<number>(1);
 
-  const refreshOrganizerEvents = async () => {
+  const refreshOrganizerEvents = async (focusEventId?: number) => {
     try {
       const remote = await eventsService.getMyEvents({ limit: 50 });
       setOrganizerEvents(remote);
-      if (remote.length > 0) {
-        setSelectedCommandCenterEventId((current) =>
-          remote.some((event) => event.id === current) ? current : remote[0].id
-        );
+      const targetId =
+        focusEventId && remote.some((event) => event.id === focusEventId)
+          ? focusEventId
+          : remote.some((event) => event.id === selectedCommandCenterEventId)
+            ? selectedCommandCenterEventId
+            : remote[0]?.id;
+      if (targetId) {
+        setSelectedCommandCenterEventId(targetId);
+        if (!IS_MOCK_FALLBACK) {
+          try {
+            const detail = await eventsService.getEventById(targetId);
+            if (detail) {
+              setOrganizerEvents((prev) =>
+                prev.map((event) => (event.id === targetId ? { ...event, ...detail } : event))
+              );
+            }
+          } catch {
+            // Keep summary row if detail fetch fails.
+          }
+        }
       }
       if (!IS_MOCK_FALLBACK) {
         const bookingRows: OrganizerBookingRow[] = [];
@@ -2352,7 +2368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
           }
         }
-        await refreshOrganizerEvents();
+        await refreshOrganizerEvents(eventId);
         showToast('تم تحديث فئات وأسعار التذاكر بنجاح', 'ok');
       } catch (error) {
         showToast(getEventsApiErrorMessage(error, 'Failed to update ticket types'), 'err');
@@ -2387,7 +2403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             await eventsService.createSchedule(eventId, payload);
           }
         }
-        await refreshOrganizerEvents();
+        await refreshOrganizerEvents(eventId);
         showToast('تم تحديث جدول الأعمال بنجاح', 'ok');
       } catch (error) {
         showToast(getEventsApiErrorMessage(error, 'Failed to update agenda'), 'err');
@@ -2423,7 +2439,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
           await eventsService.linkSpeaker(eventId, speakerId);
         }
-        await refreshOrganizerEvents();
+        await refreshOrganizerEvents(eventId);
         showToast('تم تحديث قائمة المتحدثين بنجاح', 'ok');
       } catch (error) {
         showToast(getEventsApiErrorMessage(error, 'Failed to update speakers'), 'err');
@@ -2457,7 +2473,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             tier: sponsor.tier,
           });
         }
-        await refreshOrganizerEvents();
+        await refreshOrganizerEvents(eventId);
         showToast('تم تحديث الرعاة والشركاء بنجاح', 'ok');
       } catch (error) {
         showToast(getEventsApiErrorMessage(error, 'Failed to update sponsors'), 'err');
