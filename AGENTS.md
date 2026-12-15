@@ -36,8 +36,12 @@ This file is the source of truth for how agents work in this repository. If an i
 - **Never** bypass safeguards: no `--no-verify`, no disabling hooks, no editing branch protection or CI settings to get a PR through.
 
 ### 2.2 Branching & Lifecycle
-- Start every task from the latest `main`:
-  `git checkout main && git pull origin main`
+- **Branch Strategy (Graduation Showcase vs. Active Development):**
+  - `develop` is the active development branch containing all agent rules (`AGENTS.md`, `.agents/`, `.mo7i/`), internal docs, and book chapter drafts.
+  - `main` is the clean public showcase branch for the graduation thesis book (code, `README.md`, `SETUP.md`, showcase screenshots, and core engineering docs only — no agent tooling or chapter drafts).
+  - **Never** blindly `git merge develop` into `main` (which would reintroduce internal agent files onto `main`). Sync production code changes to `main` via targeted PRs or `git checkout develop -- <paths>`.
+- Start every task from the latest `develop` (or `main` for showcase-only updates):
+  `git checkout develop && git pull origin develop`
 - Create a dedicated branch with a standard prefix and a short descriptive name:
   - `feat/<module>-<description>` for new features (e.g., `feat/backend-rfq-api`, `feat/frontend-discovery-page`, `feat/ai-recommendation-engine`)
   - `fix/<module>-<description>` for bug fixes (e.g., `fix/backend-ticket-concurrency`)
