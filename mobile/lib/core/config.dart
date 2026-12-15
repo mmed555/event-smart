@@ -1,12 +1,13 @@
 /// Build-time configuration, passed with --dart-define.
 ///
 ///   flutter run                                            -> demo mode (in-memory data)
-///   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000
-///                                                          -> the team's Node.js backend
+///   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000
+///                                                          -> Android emulator -> local Node.js backend
+///   flutter run --dart-define=API_BASE_URL=http://localhost:5000
+///                                                          -> USB phone with `adb reverse tcp:5000 tcp:5000`
 ///
-/// The team backend (profKarim22/event-smart-backend) listens on port 4000
-/// by default (`PORT` in its .env) and serves everything under `/api/v1`
-/// (its docs/openapi.json). Give the server address with or without
+/// The Node.js backend listens on port 5000 by default (`PORT` in backend/.env)
+/// and serves everything under `/api/v1`. Give the server address with or without
 /// `/api/v1`; the app adds it when missing. The CI "Live" build
 /// (.github/workflows/build-apk.yml, input api_base_url) passes both
 /// API_BASE_URL and SOCKET_URL.

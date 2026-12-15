@@ -643,7 +643,13 @@ class HttpAiRepository implements AiRepository {
   @override
   Future<AiReply> chat(String message, {List<ChatMessage> history = const [], Map<String, String> slots = const {}, String? language}) async {
     if (history.isEmpty) _sessionId = null;
-    final body = asMap(await _api.post('/ai/chat', {'message': message, if (_sessionId != null) 'sessionId': _sessionId}));
+    final payload = <String, dynamic>{
+      'message': message,
+      if (_sessionId != null) 'sessionId': _sessionId,
+      if (language != null && language.isNotEmpty) 'language': language,
+      if (slots.isNotEmpty) 'currentSlots': slots,
+    };
+    final body = asMap(await _api.post('/ai/chat', payload));
     _sessionId = body['sessionId']?.toString() ?? _sessionId;
     final s = body['slots'] is Map ? Map<String, dynamic>.from(body['slots'] as Map) : const <String, dynamic>{};
     return AiReply.fromJson({
