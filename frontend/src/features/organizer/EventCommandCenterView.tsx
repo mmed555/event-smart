@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { IS_MOCK_FALLBACK } from '../../services/apiClient';
+import { uploadsService } from '../../services/uploadsService';
 import { Sponsor, TicketTier } from '../../types';
 import {
   Calendar,
@@ -18,6 +19,7 @@ import {
   Download,
   Sparkles,
   ExternalLink,
+  Upload,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -33,6 +35,7 @@ export const EventCommandCenterView: React.FC = () => {
     updateEventSponsors,
     refreshOrganizerEvents,
     setActiveOrganizerTab,
+    showToast,
     tickets,
   } = useApp();
   const { language } = useI18n();
@@ -47,6 +50,7 @@ export const EventCommandCenterView: React.FC = () => {
   const [agendaForm, setAgendaForm] = useState({ time: '', title: '', speaker: '' });
 
   const [showSpeakerForm, setShowSpeakerForm] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [speakerForm, setSpeakerForm] = useState({
     name: '',
     role: '',
@@ -57,6 +61,7 @@ export const EventCommandCenterView: React.FC = () => {
   });
 
   const [showSponsorForm, setShowSponsorForm] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [sponsorForm, setSponsorForm] = useState<{
     name: string;
     tier: Sponsor['tier'];
@@ -66,6 +71,31 @@ export const EventCommandCenterView: React.FC = () => {
     tier: 'Platinum',
     logo: '',
   });
+
+  const handleImageSelect = async (
+    file: File | undefined,
+    target: 'avatar' | 'logo'
+  ) => {
+    if (!file) return;
+    const setLoading = target === 'avatar' ? setIsUploadingAvatar : setIsUploadingLogo;
+    setLoading(true);
+    try {
+      const url = await uploadsService.uploadImage(file);
+      if (target === 'avatar') {
+        setSpeakerForm((p) => ({ ...p, avatar: url }));
+      } else {
+        setSponsorForm((p) => ({ ...p, logo: url }));
+      }
+      showToast(isAr ? 'تم رفع الصورة بنجاح' : 'Image uploaded successfully', 'ok');
+    } catch {
+      showToast(
+        isAr ? 'تعذر رفع الصورة. تأكد أنها JPG أو PNG أو WebP بحجم أقل من 5MB.' : 'Failed to upload image.',
+        'err'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (IS_MOCK_FALLBACK || !selectedCommandCenterEventId) return;
@@ -518,13 +548,35 @@ export const EventCommandCenterView: React.FC = () => {
                 onChange={(e) => setSpeakerForm((p) => ({ ...p, company: e.target.value }))}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               />
-              <input
-                type="url"
-                placeholder={isAr ? 'رابط الصورة الشخصية (اختياري)' : 'Avatar URL (optional)'}
-                value={speakerForm.avatar}
-                onChange={(e) => setSpeakerForm((p) => ({ ...p, avatar: e.target.value }))}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-              />
+              <label className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 cursor-pointer hover:border-[#2563EB] hover:text-[#2563EB] transition">
+                <Upload className="size-3.5 shrink-0" />
+                <span className="truncate flex-1">
+                  {isUploadingAvatar
+                    ? isAr
+                      ? 'جاري رفع الصورة...'
+                      : 'Uploading...'
+                    : speakerForm.avatar
+                      ? isAr
+                        ? 'تم رفع الصورة (اضغط للتغيير)'
+                        : 'Image uploaded (click to change)'
+                      : isAr
+                        ? 'رفع صورة شخصية (اختياري)'
+                        : 'Upload photo (optional)'}
+                </span>
+                {speakerForm.avatar && (
+                  <img src={speakerForm.avatar} alt="" className="size-6 rounded-md object-cover shrink-0" />
+                )}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  disabled={isUploadingAvatar}
+                  onChange={(e) => {
+                    void handleImageSelect(e.target.files?.[0], 'avatar');
+                    e.target.value = '';
+                  }}
+                />
+              </label>
               <input
                 type="url"
                 placeholder={isAr ? 'رابط LinkedIn (اختياري)' : 'LinkedIn URL (optional)'}
@@ -542,7 +594,8 @@ export const EventCommandCenterView: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0"
+                  disabled={isUploadingAvatar}
+                  className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0 disabled:opacity-50"
                 >
                   {isAr ? 'إضافة' : 'Add'}
                 </button>
@@ -651,16 +704,39 @@ export const EventCommandCenterView: React.FC = () => {
                 <option value="Gold">Gold</option>
                 <option value="Silver">Silver</option>
               </select>
-              <input
-                type="url"
-                placeholder={isAr ? 'رابط الشعار (اختياري)' : 'Logo URL (optional)'}
-                value={sponsorForm.logo}
-                onChange={(e) => setSponsorForm((p) => ({ ...p, logo: e.target.value }))}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-              />
+              <label className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 cursor-pointer hover:border-[#2563EB] hover:text-[#2563EB] transition">
+                <Upload className="size-3.5 shrink-0" />
+                <span className="truncate flex-1">
+                  {isUploadingLogo
+                    ? isAr
+                      ? 'جاري رفع الشعار...'
+                      : 'Uploading...'
+                    : sponsorForm.logo
+                      ? isAr
+                        ? 'تم رفع الشعار (اضغط للتغيير)'
+                        : 'Logo uploaded (click to change)'
+                      : isAr
+                        ? 'رفع شعار الشركة (اختياري)'
+                        : 'Upload logo (optional)'}
+                </span>
+                {sponsorForm.logo && (
+                  <img src={sponsorForm.logo} alt="" className="size-6 rounded-md object-contain shrink-0" />
+                )}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  disabled={isUploadingLogo}
+                  onChange={(e) => {
+                    void handleImageSelect(e.target.files?.[0], 'logo');
+                    e.target.value = '';
+                  }}
+                />
+              </label>
               <button
                 type="submit"
-                className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                disabled={isUploadingLogo}
+                className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition disabled:opacity-50"
               >
                 {isAr ? 'إضافة الراعي' : 'Add Sponsor'}
               </button>
