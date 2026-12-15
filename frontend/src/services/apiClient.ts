@@ -2,7 +2,8 @@ import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'ax
 
 // Base API URL configured via environment or defaulting to local Modular Monolith port
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
-export const IS_MOCK_FALLBACK = import.meta.env.VITE_ENABLE_MOCK_FALLBACK !== 'false';
+export const IS_MOCK_FALLBACK =
+  import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true' || import.meta.env.MODE === 'test';
 
 // Standard Unified API Response Envelope matching docs/ARCHITECTURE.md
 export interface ApiResponse<T = unknown> {
