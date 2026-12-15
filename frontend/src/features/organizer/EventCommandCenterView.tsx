@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { IS_MOCK_FALLBACK } from '../../services/apiClient';
-import { TicketTier } from '../../types';
+import { Sponsor, TicketTier } from '../../types';
 import {
   Calendar,
   Ticket,
@@ -16,6 +17,7 @@ import {
   Trash2,
   Download,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -35,10 +37,35 @@ export const EventCommandCenterView: React.FC = () => {
   } = useApp();
   const { language } = useI18n();
   const isAr = language === 'ar';
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'tiers' | 'agenda' | 'speakers' | 'sponsors' | 'bookings'
   >('overview');
+
+  const [showAgendaForm, setShowAgendaForm] = useState(false);
+  const [agendaForm, setAgendaForm] = useState({ time: '', title: '', speaker: '' });
+
+  const [showSpeakerForm, setShowSpeakerForm] = useState(false);
+  const [speakerForm, setSpeakerForm] = useState({
+    name: '',
+    role: '',
+    company: '',
+    bio: '',
+    avatar: '',
+    linkedin: '',
+  });
+
+  const [showSponsorForm, setShowSponsorForm] = useState(false);
+  const [sponsorForm, setSponsorForm] = useState<{
+    name: string;
+    tier: Sponsor['tier'];
+    logo: string;
+  }>({
+    name: '',
+    tier: 'Platinum',
+    logo: '',
+  });
 
   useEffect(() => {
     if (IS_MOCK_FALLBACK || !selectedCommandCenterEventId) return;
@@ -325,17 +352,9 @@ export const EventCommandCenterView: React.FC = () => {
             </div>
             <button
               onClick={() => {
-                const ag = currentEvent.agenda || [];
                 const baseTime = currentEvent.time?.match(/\d{2}:\d{2}/)?.[0] || '10:00';
-                updateEventAgenda(currentEvent.id, [
-                  ...ag,
-                  {
-                    id: `ag_${Date.now()}`,
-                    time: baseTime,
-                    title: isAr ? 'جلسة تقنية متقدمة' : 'Deep-Dive Technical Session',
-                    speaker: isAr ? 'متحدث ضيف' : 'Guest Speaker',
-                  },
-                ]);
+                setAgendaForm((prev) => ({ ...prev, time: prev.time || baseTime }));
+                setShowAgendaForm((prev) => !prev);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 transition"
             >
@@ -343,6 +362,60 @@ export const EventCommandCenterView: React.FC = () => {
               <span>{isAr ? 'إضافة جلسة' : 'Add Session'}</span>
             </button>
           </div>
+
+          {showAgendaForm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!agendaForm.title.trim()) return;
+                const baseTime = currentEvent.time?.match(/\d{2}:\d{2}/)?.[0] || '10:00';
+                updateEventAgenda(currentEvent.id, [
+                  ...(currentEvent.agenda || []),
+                  {
+                    id: `ag_${Date.now()}`,
+                    time: agendaForm.time.trim() || baseTime,
+                    title: agendaForm.title.trim(),
+                    speaker: agendaForm.speaker.trim() || undefined,
+                  },
+                ]);
+                setAgendaForm({ time: baseTime, title: '', speaker: '' });
+                setShowAgendaForm(false);
+              }}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4"
+            >
+              <input
+                type="text"
+                required
+                placeholder={isAr ? 'الوقت (مثال: 10:00 أو 02:00 PM)' : 'Time (e.g. 10:00)'}
+                value={agendaForm.time}
+                onChange={(e) => setAgendaForm((p) => ({ ...p, time: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+              />
+              <input
+                type="text"
+                required
+                placeholder={isAr ? 'عنوان الجلسة *' : 'Session title *'}
+                value={agendaForm.title}
+                onChange={(e) => setAgendaForm((p) => ({ ...p, title: e.target.value }))}
+                className="sm:col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder={isAr ? 'المتحدث / القاعة' : 'Speaker / Stage'}
+                  value={agendaForm.speaker}
+                  onChange={(e) => setAgendaForm((p) => ({ ...p, speaker: e.target.value }))}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#2563EB] px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0"
+                >
+                  {isAr ? 'حفظ' : 'Save'}
+                </button>
+              </div>
+            </form>
+          )}
 
           <div className="space-y-3">
             {(currentEvent.agenda || []).map((item, idx) => (
@@ -393,20 +466,7 @@ export const EventCommandCenterView: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => {
-                const spk = currentEvent.speakers || [];
-                updateEventSpeakers(currentEvent.id, [
-                  ...spk,
-                  {
-                    id: `spk_${Date.now()}`,
-                    name: isAr ? 'د. سارة المنشاوي' : 'Dr. Sarah El-Menshawy',
-                    role: isAr ? 'باحثة ذكاء اصطناعي' : 'Lead AI Researcher',
-                    company: 'Cairo University',
-                    bio: 'Specialist in multilingual NLP models.',
-                    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
-                  },
-                ]);
-              }}
+              onClick={() => setShowSpeakerForm((prev) => !prev)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 transition"
             >
               <Plus className="size-3.5" />
@@ -414,15 +474,118 @@ export const EventCommandCenterView: React.FC = () => {
             </button>
           </div>
 
+          {showSpeakerForm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!speakerForm.name.trim()) return;
+                updateEventSpeakers(currentEvent.id, [
+                  ...(currentEvent.speakers || []),
+                  {
+                    id: `spk_${Date.now()}`,
+                    name: speakerForm.name.trim(),
+                    role: speakerForm.role.trim(),
+                    company: speakerForm.company.trim(),
+                    bio: speakerForm.bio.trim() || undefined,
+                    avatar: speakerForm.avatar.trim(),
+                    linkedin: speakerForm.linkedin.trim() || undefined,
+                  },
+                ]);
+                setSpeakerForm({ name: '', role: '', company: '', bio: '', avatar: '', linkedin: '' });
+                setShowSpeakerForm(false);
+              }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4"
+            >
+              <input
+                type="text"
+                required
+                placeholder={isAr ? 'اسم المتحدث *' : 'Speaker name *'}
+                value={speakerForm.name}
+                onChange={(e) => setSpeakerForm((p) => ({ ...p, name: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                placeholder={isAr ? 'المسمى الوظيفي' : 'Title / Role'}
+                value={speakerForm.role}
+                onChange={(e) => setSpeakerForm((p) => ({ ...p, role: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                placeholder={isAr ? 'الشركة / الجهة' : 'Company / Organization'}
+                value={speakerForm.company}
+                onChange={(e) => setSpeakerForm((p) => ({ ...p, company: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="url"
+                placeholder={isAr ? 'رابط الصورة الشخصية (اختياري)' : 'Avatar URL (optional)'}
+                value={speakerForm.avatar}
+                onChange={(e) => setSpeakerForm((p) => ({ ...p, avatar: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="url"
+                placeholder={isAr ? 'رابط LinkedIn (اختياري)' : 'LinkedIn URL (optional)'}
+                value={speakerForm.linkedin}
+                onChange={(e) => setSpeakerForm((p) => ({ ...p, linkedin: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder={isAr ? 'نبذة مختصرة' : 'Short bio'}
+                  value={speakerForm.bio}
+                  onChange={(e) => setSpeakerForm((p) => ({ ...p, bio: e.target.value }))}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0"
+                >
+                  {isAr ? 'إضافة' : 'Add'}
+                </button>
+              </div>
+            </form>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {(currentEvent.speakers || []).map((s) => (
               <div key={s.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center gap-3">
-                <img src={s.avatar} alt={s.name} className="size-12 rounded-xl object-cover shrink-0" />
+                {s.avatar ? (
+                  <img src={s.avatar} alt={s.name} className="size-12 rounded-xl object-cover shrink-0" />
+                ) : (
+                  <div className="size-12 rounded-xl bg-blue-100 text-[#2563EB] font-bold text-sm flex items-center justify-center shrink-0">
+                    {s.name.slice(0, 2)}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <h4 className="text-xs font-bold text-slate-900 truncate">{s.name}</h4>
-                  <p className="text-[11px] text-slate-500 truncate">{s.role}</p>
-                  <p className="text-[10px] text-slate-400 truncate">{s.company}</p>
+                  {s.role && <p className="text-[11px] text-slate-500 truncate">{s.role}</p>}
+                  {s.company && <p className="text-[10px] text-slate-400 truncate">{s.company}</p>}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/speaker/${s.id}`)}
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#2563EB] hover:underline"
+                  >
+                    <ExternalLink className="size-3" />
+                    <span>{isAr ? 'ملف المتحدث' : 'View Profile'}</span>
+                  </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateEventSpeakers(
+                      currentEvent.id,
+                      (currentEvent.speakers || []).filter((item) => item.id !== s.id)
+                    )
+                  }
+                  className="p-1.5 text-slate-400 hover:text-red-600 transition shrink-0"
+                  title={isAr ? 'إزالة المتحدث' : 'Remove speaker'}
+                >
+                  <Trash2 className="size-4" />
+                </button>
               </div>
             ))}
           </div>
@@ -442,18 +605,7 @@ export const EventCommandCenterView: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => {
-                const sp = currentEvent.sponsors || [];
-                updateEventSponsors(currentEvent.id, [
-                  ...sp,
-                  {
-                    id: `sp_${Date.now()}`,
-                    name: 'Vodafone Egypt',
-                    tier: 'Platinum',
-                    logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=120&q=80',
-                  },
-                ]);
-              }}
+              onClick={() => setShowSponsorForm((prev) => !prev)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 transition"
             >
               <Plus className="size-3.5" />
@@ -461,10 +613,83 @@ export const EventCommandCenterView: React.FC = () => {
             </button>
           </div>
 
+          {showSponsorForm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!sponsorForm.name.trim()) return;
+                updateEventSponsors(currentEvent.id, [
+                  ...(currentEvent.sponsors || []),
+                  {
+                    id: `sp_${Date.now()}`,
+                    name: sponsorForm.name.trim(),
+                    tier: sponsorForm.tier,
+                    logo: sponsorForm.logo.trim(),
+                  },
+                ]);
+                setSponsorForm({ name: '', tier: 'Platinum', logo: '' });
+                setShowSponsorForm(false);
+              }}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4"
+            >
+              <input
+                type="text"
+                required
+                placeholder={isAr ? 'اسم الشركة الراعية *' : 'Sponsor company name *'}
+                value={sponsorForm.name}
+                onChange={(e) => setSponsorForm((p) => ({ ...p, name: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <select
+                value={sponsorForm.tier}
+                onChange={(e) =>
+                  setSponsorForm((p) => ({ ...p, tier: e.target.value as Sponsor['tier'] }))
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+              >
+                <option value="Platinum">Platinum</option>
+                <option value="Gold">Gold</option>
+                <option value="Silver">Silver</option>
+              </select>
+              <input
+                type="url"
+                placeholder={isAr ? 'رابط الشعار (اختياري)' : 'Logo URL (optional)'}
+                value={sponsorForm.logo}
+                onChange={(e) => setSponsorForm((p) => ({ ...p, logo: e.target.value }))}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                {isAr ? 'إضافة الراعي' : 'Add Sponsor'}
+              </button>
+            </form>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {(currentEvent.sponsors || []).map((sp) => (
-              <div key={sp.id} className="p-4 rounded-2xl border border-slate-200 bg-white text-center space-y-2">
-                <img src={sp.logo} alt={sp.name} className="size-10 mx-auto object-contain" />
+              <div key={sp.id} className="relative p-4 rounded-2xl border border-slate-200 bg-white text-center space-y-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateEventSponsors(
+                      currentEvent.id,
+                      (currentEvent.sponsors || []).filter((item) => item.id !== sp.id)
+                    )
+                  }
+                  className="absolute top-2 left-2 p-1 text-slate-400 hover:text-red-600 transition"
+                  title={isAr ? 'حذف الراعي' : 'Remove sponsor'}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+                {sp.logo ? (
+                  <img src={sp.logo} alt={sp.name} className="size-10 mx-auto object-contain" />
+                ) : (
+                  <div className="size-10 mx-auto rounded-xl bg-amber-50 text-amber-700 font-bold text-xs flex items-center justify-center">
+                    {sp.name.slice(0, 2)}
+                  </div>
+                )}
                 <h4 className="text-xs font-bold text-slate-900">{sp.name}</h4>
                 <span className="inline-block rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                   {sp.tier}
