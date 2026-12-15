@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
 import { MOCK_CATEGORIES, MOCK_ORGANIZERS } from '../../mock/data';
+import { apiClient } from '../../services/apiClient';
 import { EventCard } from '../../components/ui/EventCard';
 import { LandingViewFullSkeleton } from '../../components/ui/skeleton';
 import { Button } from '../../components/ui/Button';
@@ -28,7 +29,30 @@ import {
   Flame,
   Bot,
   Check,
+  Mic,
+  Wrench,
+  Building2,
+  Trophy,
+  Video,
 } from 'lucide-react';
+
+interface CategoryCardMeta {
+  name: string;
+  nameAr: string;
+  color: string;
+  icon: string;
+}
+
+const BACKEND_CATEGORY_META: Record<string, Omit<CategoryCardMeta, 'name'>> = {
+  conference: { nameAr: 'مؤتمرات', color: '#2563EB', icon: 'Mic' },
+  workshop: { nameAr: 'ورش عمل', color: '#EA580C', icon: 'Wrench' },
+  concert: { nameAr: 'حفلات وموسيقى', color: '#7C3AED', icon: 'Music' },
+  sports: { nameAr: 'رياضة ولياقة', color: '#10B981', icon: 'Trophy' },
+  exhibition: { nameAr: 'معارض', color: '#0891B2', icon: 'Building2' },
+  networking: { nameAr: 'تواصل مهني', color: '#4F46E5', icon: 'Users' },
+  festival: { nameAr: 'مهرجانات', color: '#DB2777', icon: 'Sparkles' },
+  webinar: { nameAr: 'ندوات أونلاين', color: '#0F172A', icon: 'Video' },
+};
 
 export const LandingView: React.FC = () => {
   const { events, favs, toggleFav, go, isLoading, showToast } = useApp();
@@ -38,7 +62,34 @@ export const LandingView: React.FC = () => {
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedDate, setSelectedDate] = useState('Any');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [liveCategories, setLiveCategories] = useState<CategoryCardMeta[] | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get<Array<{ id: number; name: string; slug?: string }>>('/categories')
+      .then((res) => {
+        if (!active || !Array.isArray(res.data) || res.data.length === 0) return;
+        setLiveCategories(
+          res.data.map((cat) => {
+            const meta = BACKEND_CATEGORY_META[cat.name.toLowerCase()];
+            return {
+              name: cat.name,
+              nameAr: meta?.nameAr ?? cat.name,
+              color: meta?.color ?? '#2563EB',
+              icon: meta?.icon ?? 'Users',
+            };
+          })
+        );
+      })
+      .catch(() => {
+        // Keep fallback categories if offline/mock mode
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Following organizers state
   const [followedOrganizers, setFollowedOrganizers] = useState<string[]>(() => {
@@ -138,10 +189,31 @@ export const LandingView: React.FC = () => {
         return Heart;
       case 'GraduationCap':
         return GraduationCap;
+      case 'Mic':
+        return Mic;
+      case 'Wrench':
+        return Wrench;
+      case 'Building2':
+        return Building2;
+      case 'Trophy':
+        return Trophy;
+      case 'Sparkles':
+        return Sparkles;
+      case 'Video':
+        return Video;
       default:
         return Users;
     }
   };
+
+  const displayCategories: CategoryCardMeta[] =
+    liveCategories ??
+    (events.some((e) => Boolean(BACKEND_CATEGORY_META[e.cat.toLowerCase()]))
+      ? Object.entries(BACKEND_CATEGORY_META).map(([key, meta]) => ({
+          name: key.charAt(0).toUpperCase() + key.slice(1),
+          ...meta,
+        }))
+      : MOCK_CATEGORIES);
 
   if (isLoading) {
     return <LandingViewFullSkeleton />;
@@ -331,9 +403,11 @@ export const LandingView: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-4">
-          {MOCK_CATEGORIES.map((cat) => {
+          {displayCategories.map((cat) => {
             const Icon = getCategoryIcon(cat.icon);
-            const count = events.filter((e) => e.cat === cat.name).length;
+            const count = events.filter(
+              (e) => e.cat.toLowerCase() === cat.name.toLowerCase()
+            ).length;
             return (
               <button
                 key={cat.name}

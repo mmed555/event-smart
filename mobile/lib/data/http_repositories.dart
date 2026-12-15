@@ -51,9 +51,8 @@ class HttpAuthRepository implements AuthRepository {
   @override
   Future<void> requestPasswordReset(String email) => _api.post('/auth/forgot-password', {'email': email});
 
-  /// MISSING: the backend has no "resend verification" endpoint.
   @override
-  Future<void> resendVerification(String email) => Future.error(const NotInBackend('POST /auth/resend-verification'));
+  Future<void> resendVerification(String email) => _api.post('/auth/resend-verification', {'email': email.trim()});
 
   /// `{ token }`: the token from the email (the backend does not use the address).
   @override
