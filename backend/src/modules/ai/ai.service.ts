@@ -153,9 +153,11 @@ export class AiService {
       text: m.messageText,
     }));
 
-    // Extract current slots from latest assistant message with slots (Attendee discovery only)
+    // Extract current slots: trust client-provided currentSlots when present (so chip removal works),
+    // otherwise fall back to latest persisted assistant slots for Attendee discovery.
+    const hasClientSlots = input.currentSlots !== undefined;
     const lastAssistantWithSlots =
-      role === "ATTENDEE"
+      role === "ATTENDEE" && !hasClientSlots
         ? [...historyMessages]
             .reverse()
             .find(
@@ -167,9 +169,11 @@ export class AiService {
             )
         : undefined;
 
-    const currentSlots: NlpChatSlots = {
-      ...((lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {}),
-    };
+    const currentSlots: NlpChatSlots = hasClientSlots
+      ? {}
+      : {
+          ...((lastAssistantWithSlots?.extractedSlotsJson as NlpChatSlots) || {}),
+        };
     if (input.currentSlots?.category) currentSlots.category = input.currentSlots.category;
     if (input.currentSlots?.city) currentSlots.city = input.currentSlots.city;
     if (typeof input.currentSlots?.budgetMax === "number") {
@@ -261,29 +265,41 @@ export class AiService {
         data: { updatedAt: new Date() },
       });
 
-      // Execute backend event search only for Attendee discovery (or explicit search slots)
+      // Execute backend event search only when AI indicates a search intent or explicit search slots
       const hasSearchSlots = Object.keys(validatedSlots).length > 0;
-      let matchingEvents =
-        role === "ATTENDEE" || hasSearchSlots
-          ? await this.searchEventsBySlots(validatedSlots)
-          : [];
+      const shouldSearchEvents = nlpRes.intent === "SEARCH" || hasSearchSlots;
+      let matchingEvents = shouldSearchEvents
+        ? await this.searchEventsBySlots(validatedSlots)
+        : [];
 
       let finalReply = cleanReply;
-      if ((role === "ATTENDEE" || hasSearchSlots) && matchingEvents.length === 0) {
-        const relaxedSlots: NlpChatSlots = {
-          ...(validatedSlots.city ? { city: validatedSlots.city } : {}),
-        };
-        const closest = await this.searchEventsBySlots(relaxedSlots);
-        matchingEvents = closest.length > 0 ? closest : await this.searchEventsBySlots({});
+      if (shouldSearchEvents && matchingEvents.length === 0) {
         const isAr = /[\u0600-\u06FF]/.test(cleanMessage) || input.language === "ar";
-        if (matchingEvents.length > 0) {
-          finalReply = isAr
-            ? "لم أجد فعاليات مطابقة لكل هذه الشروط بدقة حالياً، لكن إليك أقرب الفعاليات المتاحة الآن (يمكنك تعديل الحضور أو الموعد لتوسيع النتائج):"
-            : "I couldn't find events matching all those exact filters, but here are the closest available events right now:";
-        } else {
-          finalReply = isAr
-            ? "لا توجد فعاليات منشورة متاحة حالياً تطابق بحثك."
-            : "There are no published events available matching your search right now.";
+        // For ONLINE events, physical city is optional (online events often have no venue city).
+        if (validatedSlots.format === "ONLINE" && validatedSlots.city) {
+          const onlineNoCity = await this.searchEventsBySlots({
+            ...validatedSlots,
+            city: undefined,
+          });
+          if (onlineNoCity.length > 0) {
+            matchingEvents = onlineNoCity;
+            finalReply = isAr
+              ? "إليك الفعاليات الأونلاين المتاحة المطابقة لبحثك:"
+              : "Here are the available online events matching your search:";
+          }
+        }
+
+        if (matchingEvents.length === 0) {
+          matchingEvents = await this.searchClosestEvents(validatedSlots);
+          if (matchingEvents.length > 0) {
+            finalReply = isAr
+              ? "لم أجد فعاليات مطابقة لكل هذه الشروط بدقة حالياً، لكن إليك أقرب الفعاليات المتاحة الآن:"
+              : "I couldn't find events matching all those exact filters, but here are the closest available events right now:";
+          } else {
+            finalReply = isAr
+              ? "لا توجد فعاليات منشورة متاحة حالياً تطابق بحثك."
+              : "There are no published events available matching your search right now.";
+          }
         }
       }
 
@@ -307,8 +323,11 @@ export class AiService {
         ? "وجدت لك هذه الفعاليات المتاحة التي قد تناسب بحثك."
         : "Here are available events matching your search.";
 
-      // Keyword search over title and description
-      const matchingEvents = await this.searchEventsByKeywords(cleanMessage, categories, cities);
+      // Keyword search over title and description (or latest published events if no keyword hit)
+      let matchingEvents = await this.searchEventsByKeywords(cleanMessage, categories, cities);
+      if (matchingEvents.length === 0 && role === "ATTENDEE") {
+        matchingEvents = await this.searchEventsBySlots({});
+      }
 
       // Persist fallback assistant message
       await prisma.aiMessage.create({
@@ -343,67 +362,115 @@ export class AiService {
     role: RoleName
   ): Promise<Record<string, unknown> | undefined> {
     if (role === "ORGANIZER" && userId !== undefined) {
-      const [events, recentRfqsRaw, recentOrdersRaw, openRfqs, revenueAgg] = await Promise.all([
-        prisma.event.findMany({
-          where: { organizerId: userId },
-          select: { id: true, title: true, status: true, capacity: true, format: true },
-          orderBy: { startAt: "asc" },
-        }),
-        prisma.serviceRequest.findMany({
-          where: { organizerId: userId },
-          take: 5,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            title: true,
-            status: true,
-            event: { select: { title: true } },
-            _count: { select: { quotations: true } },
-          },
-        }),
-        prisma.serviceOrder.findMany({
-          where: { contract: { quotation: { request: { organizerId: userId } } } },
-          take: 5,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            status: true,
-            contract: {
-              select: {
-                quotation: {
-                  select: {
-                    proposedPrice: true,
-                    company: { select: { companyName: true } },
+      const [events, recentRfqsRaw, recentOrdersRaw, openRfqs, revenueAgg, ticketsSold, checkedInTickets, confirmedBookings] =
+        await Promise.all([
+          prisma.event.findMany({
+            where: { organizerId: userId },
+            select: { id: true, title: true, status: true, capacity: true, format: true },
+            orderBy: { startAt: "asc" },
+          }),
+          prisma.serviceRequest.findMany({
+            where: { organizerId: userId },
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              event: { select: { title: true } },
+              _count: { select: { quotations: true } },
+            },
+          }),
+          prisma.serviceOrder.findMany({
+            where: { contract: { quotation: { request: { organizerId: userId } } } },
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              status: true,
+              contract: {
+                select: {
+                  quotation: {
+                    select: {
+                      proposedPrice: true,
+                      company: { select: { companyName: true } },
+                    },
                   },
                 },
               },
             },
-          },
-        }),
-        prisma.serviceRequest.count({ where: { organizerId: userId, status: "OPEN" } }),
-        prisma.booking.aggregate({
-          where: { event: { organizerId: userId }, status: "CONFIRMED" },
-          _sum: { totalAmount: true },
-        }),
-      ]);
-      const ticketsSold = await prisma.ticket.count({
-        where: { booking: { event: { organizerId: userId }, status: "CONFIRMED" } },
-      });
+          }),
+          prisma.serviceRequest.count({ where: { organizerId: userId, status: "OPEN" } }),
+          prisma.booking.aggregate({
+            where: { event: { organizerId: userId }, status: { in: ["CONFIRMED", "COMPLETED"] } },
+            _sum: { totalAmount: true },
+          }),
+          prisma.ticket.count({
+            where: {
+              status: { in: ["CONFIRMED", "USED"] },
+              booking: { event: { organizerId: userId }, status: { in: ["CONFIRMED", "COMPLETED"] } },
+            },
+          }),
+          prisma.ticket.count({
+            where: {
+              status: "USED",
+              booking: { event: { organizerId: userId } },
+            },
+          }),
+          prisma.booking.findMany({
+            where: { event: { organizerId: userId }, status: { in: ["CONFIRMED", "COMPLETED"] } },
+            select: {
+              eventId: true,
+              totalAmount: true,
+              _count: { select: { tickets: true } },
+            },
+          }),
+        ]);
+
       const activeEventTitles = events
         .filter((e: { status: string }) => e.status === "PUBLISHED" || e.status === "ACTIVE")
         .map((e: { title: string }) => e.title)
         .slice(0, 5);
+      const publishedEvents = events.filter(
+        (e: { status: string }) => e.status === "PUBLISHED" || e.status === "ACTIVE"
+      ).length;
       const pendingEvents = events.filter(
         (e: { status: string }) => e.status === "PENDING_APPROVAL"
       ).length;
+      const draftEvents = events.filter((e: { status: string }) => e.status === "DRAFT").length;
+
+      const eventStatsMap = new Map<number, { ticketsSold: number; revenue: number }>();
+      for (const b of confirmedBookings) {
+        const cur = eventStatsMap.get(b.eventId) ?? { ticketsSold: 0, revenue: 0 };
+        cur.ticketsSold += b._count.tickets;
+        cur.revenue += Number(b.totalAmount);
+        eventStatsMap.set(b.eventId, cur);
+      }
+
+      const attendanceRate = ticketsSold > 0 ? Math.round((checkedInTickets / ticketsSold) * 100) : 0;
+
       return {
         totalEvents: events.length,
+        publishedEvents,
         pendingEvents,
+        draftEvents,
         activeEventTitles,
         ticketsSold,
+        checkedInTickets,
+        attendanceRate,
         totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
         openRfqs,
         organizerEvents: events.slice(0, 10),
+        eventBreakdown: events.slice(0, 5).map((e) => {
+          const st = eventStatsMap.get(e.id) ?? { ticketsSold: 0, revenue: 0 };
+          return {
+            id: e.id,
+            title: e.title,
+            capacity: e.capacity,
+            ticketsSold: st.ticketsSold,
+            revenue: st.revenue,
+          };
+        }),
         recentRfqs: recentRfqsRaw.map((r) => ({
           id: r.id,
           title: r.title,
@@ -421,50 +488,190 @@ export class AiService {
     }
 
     if (role === "VENDOR" && userId !== undefined) {
-      const company = await prisma.executionCompany.findUnique({
-        where: { userId },
-        select: { companyName: true, verificationStatus: true },
-      });
-      const [activeServices, openRfqs, submittedQuotations, activeOrders] = await Promise.all([
-        prisma.companyService.count({ where: { companyId: userId } }),
+      const [
+        company,
+        companyServices,
+        openRfqs,
+        recentOpenRfqs,
+        submittedQuotations,
+        pendingQuotations,
+        acceptedQuotations,
+        activeOrders,
+        completedOrders,
+        vendorOrders,
+        reviewAgg,
+      ] = await Promise.all([
+        prisma.executionCompany.findUnique({
+          where: { userId },
+          select: { companyName: true, verificationStatus: true },
+        }),
+        prisma.companyService.findMany({
+          where: { companyId: userId, isAvailable: true },
+          select: { service: { select: { name: true } } },
+          take: 10,
+        }),
         prisma.serviceRequest.count({ where: { status: "OPEN" } }),
+        prisma.serviceRequest.findMany({
+          where: { status: "OPEN" },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { id: true, title: true, estimatedBudget: true },
+        }),
         prisma.quotation.count({ where: { companyId: userId } }),
+        prisma.quotation.count({ where: { companyId: userId, status: "PENDING" } }),
+        prisma.quotation.count({ where: { companyId: userId, status: "ACCEPTED" } }),
         prisma.serviceOrder.count({
           where: {
             contract: { quotation: { companyId: userId } },
-            status: { in: ["PENDING", "IN_PROGRESS"] },
+            status: { in: ["PENDING", "ACCEPTED", "IN_PROGRESS"] },
           },
         }),
+        prisma.serviceOrder.count({
+          where: {
+            contract: { quotation: { companyId: userId } },
+            status: "COMPLETED",
+          },
+        }),
+        prisma.serviceOrder.findMany({
+          where: {
+            contract: { quotation: { companyId: userId } },
+            status: { not: "CANCELLED" },
+          },
+          select: {
+            contract: { select: { quotation: { select: { proposedPrice: true } } } },
+          },
+        }),
+        prisma.review.aggregate({
+          where: { companyId: userId },
+          _avg: { ratingOverall: true },
+          _count: { id: true },
+        }),
       ]);
+      const totalRevenue = vendorOrders.reduce(
+        (sum, o) => sum + Number(o.contract.quotation.proposedPrice ?? 0),
+        0
+      );
       return {
         companyName: company?.companyName ?? null,
         kycStatus: company?.verificationStatus ?? "PENDING",
-        activeServices,
+        activeServices: companyServices.length,
+        serviceNames: companyServices.map((cs) => cs.service.name),
         openRfqs,
+        recentOpenRfqs: recentOpenRfqs.map((r) => ({
+          id: r.id,
+          title: r.title,
+          estimatedBudget: Number(r.estimatedBudget ?? 0),
+        })),
         submittedQuotations,
+        pendingQuotations,
+        acceptedQuotations,
         activeOrders,
+        completedOrders,
+        totalRevenue,
+        avgRating: reviewAgg._avg.ratingOverall
+          ? Number(reviewAgg._avg.ratingOverall.toFixed(1))
+          : null,
+        reviewsCount: reviewAgg._count.id,
       };
     }
 
     if (role === "ADMIN") {
-      const [totalUsers, totalEvents, publishedEvents, pendingEvents, pendingKyc, openDisputes, ticketsSold] =
-        await Promise.all([
-          prisma.user.count(),
-          prisma.event.count(),
-          prisma.event.count({ where: { status: { in: ["PUBLISHED", "ACTIVE"] } } }),
-          prisma.event.count({ where: { status: "PENDING_APPROVAL" } }),
-          prisma.executionCompany.count({ where: { verificationStatus: "PENDING" } }),
-          prisma.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
-          prisma.ticket.count({ where: { status: { in: ["CONFIRMED", "USED"] } } }),
-        ]);
-      return {
+      const [
         totalUsers,
+        attendeesCount,
+        organizersCount,
+        vendorsCount,
         totalEvents,
         publishedEvents,
         pendingEvents,
+        pendingEventRows,
         pendingKyc,
+        pendingKycRows,
         openDisputes,
         ticketsSold,
+        revenueAgg,
+        openRfqs,
+      ] = await Promise.all([
+        prisma.user.count(),
+        prisma.customer.count(),
+        prisma.organizer.count(),
+        prisma.executionCompany.count(),
+        prisma.event.count(),
+        prisma.event.count({ where: { status: { in: ["PUBLISHED", "ACTIVE"] } } }),
+        prisma.event.count({ where: { status: "PENDING_APPROVAL" } }),
+        prisma.event.findMany({
+          where: { status: "PENDING_APPROVAL" },
+          select: { title: true },
+          take: 5,
+        }),
+        prisma.executionCompany.count({ where: { verificationStatus: "PENDING" } }),
+        prisma.executionCompany.findMany({
+          where: { verificationStatus: "PENDING" },
+          select: { companyName: true },
+          take: 5,
+        }),
+        prisma.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
+        prisma.ticket.count({ where: { status: { in: ["CONFIRMED", "USED"] } } }),
+        prisma.booking.aggregate({
+          where: { status: { in: ["CONFIRMED", "COMPLETED"] } },
+          _sum: { totalAmount: true },
+        }),
+        prisma.serviceRequest.count({ where: { status: "OPEN" } }),
+      ]);
+      return {
+        totalUsers,
+        usersByRole: {
+          attendees: attendeesCount,
+          organizers: organizersCount,
+          vendors: vendorsCount,
+        },
+        totalEvents,
+        publishedEvents,
+        pendingEvents,
+        pendingEventTitles: pendingEventRows.map((e) => e.title),
+        pendingKyc,
+        pendingKycCompanies: pendingKycRows.map((c) => c.companyName),
+        openDisputes,
+        ticketsSold,
+        totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0),
+        openRfqs,
+      };
+    }
+
+    if (role === "ATTENDEE" && userId !== undefined) {
+      const [bookings, activeTickets, favorites] = await Promise.all([
+        prisma.booking.findMany({
+          where: { customerId: userId, status: { in: ["CONFIRMED", "COMPLETED"] } },
+          select: {
+            totalAmount: true,
+            event: { select: { title: true, startAt: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.ticket.count({
+          where: { booking: { customerId: userId }, status: "CONFIRMED" },
+        }),
+        prisma.favorite.findMany({
+          where: { customerId: userId },
+          select: { event: { select: { category: { select: { name: true } } } } },
+          take: 5,
+        }),
+      ]);
+      const now = new Date();
+      const upcomingEventTitles = bookings
+        .filter((b) => b.event.startAt >= now)
+        .map((b) => b.event.title)
+        .slice(0, 3);
+      const totalSpent = bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+      const favoriteCategories = Array.from(
+        new Set(favorites.map((f) => f.event.category.name))
+      ).slice(0, 3);
+      return {
+        confirmedBookings: bookings.length,
+        activeTickets,
+        totalSpent,
+        upcomingEventTitles,
+        favoriteCategories,
       };
     }
 
@@ -552,6 +759,28 @@ export class AiService {
       eventTitle: event.title,
       createdRfqs,
     };
+  }
+
+  private async searchClosestEvents(slots: NlpChatSlots) {
+    const candidates: NlpChatSlots[] = [
+      { category: slots.category, format: slots.format, city: slots.city },
+      { category: slots.category, city: slots.city },
+      { category: slots.category, format: slots.format },
+      { category: slots.category },
+      { city: slots.city },
+      { format: slots.format },
+      {},
+    ];
+
+    for (const candidate of candidates) {
+      const hasAnyFilter = Object.values(candidate).some((v) => v !== undefined);
+      if (!hasAnyFilter && Object.keys(slots).length > 0 && candidate !== candidates[candidates.length - 1]) {
+        continue;
+      }
+      const found = await this.searchEventsBySlots(candidate);
+      if (found.length > 0) return found;
+    }
+    return [];
   }
 
   private async searchEventsBySlots(slots: NlpChatSlots) {

@@ -205,10 +205,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         sessionIdRef.current = response.sessionId;
       }
 
-      const newSlots: AISlots = {
-        ...extractedSlots,
-        ...(response.extractedSlots || {}),
-      };
+      const newSlots: AISlots = response.extractedSlots || {};
       setExtractedSlots(newSlots);
 
       const suggested = response.suggestedEventIds ?? [];

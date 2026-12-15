@@ -6,7 +6,9 @@ from app.core.nlp.date_parser import extract_date_range
 from app.core.nlp.dialogue_state import chat_with_user
 from app.core.nlp.external_provider import (
     ExternalProviderError,
+    chat_with_openrouter,
     extract_with_gemini,
+    extract_with_openrouter,
     slots_from_payload,
 )
 from app.core.nlp.slot_extractor import extract_budget, extract_slots
@@ -189,3 +191,59 @@ def test_external_failure_raises_and_dialogue_falls_back(now, monkeypatch):
 def test_external_not_used_without_key():
     settings = Settings(ai_provider="external", gemini_api_key=None, _env_file=None)
     assert settings.external_enabled is False
+    or_settings = Settings(ai_provider="openrouter", openrouter_api_key=None, _env_file=None)
+    assert or_settings.external_enabled is False
+
+
+def _openrouter_settings() -> Settings:
+    return Settings(
+        ai_provider="openrouter",
+        openrouter_api_key="or-test-key",
+        openrouter_model="google/gemma-3-27b-it:free",
+        _env_file=None,
+    )
+
+
+def _openrouter_client(content: str, status: int = 200) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == "Bearer or-test-key"
+        body = {"choices": [{"message": {"content": content}}]}
+        return httpx.Response(status, json=body)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_openrouter_extract_and_chat_strip_markdown_fences(now):
+    extract_payload = (
+        '```json\n{"category": "Technology", "format": "online", "location": "Cairo",'
+        ' "budget_max": 300, "budget_min": null, "free_only": false,'
+        ' "date_start": null, "date_end": null}\n```'
+    )
+    slots = extract_with_openrouter(
+        "tech online cairo",
+        [],
+        _openrouter_settings(),
+        client=_openrouter_client(extract_payload),
+        now=now,
+    )
+    assert slots.category == "Technology"
+    assert slots.format == "ONLINE"
+    assert slots.location == "Cairo"
+
+    chat_payload = (
+        '```json\n{"reply_text": "إليك فعاليات التكنولوجيا الأونلاين المتاحة.",'
+        ' "is_search": true, "slots": {"category": "Technology", "format": "ONLINE"}}\n```'
+    )
+    reply, chat_slots, is_search = chat_with_openrouter(
+        "عايز مؤتمر تكنولوجيا أونلاين",
+        [],
+        _openrouter_settings(),
+        locale="ar",
+        user_role="ATTENDEE",
+        client=_openrouter_client(chat_payload),
+        now=now,
+    )
+    assert "التكنولوجيا" in reply
+    assert is_search is True
+    assert chat_slots.category == "Technology"
+    assert chat_slots.format == "ONLINE"
