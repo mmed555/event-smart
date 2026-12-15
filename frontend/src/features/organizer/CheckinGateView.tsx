@@ -385,52 +385,6 @@ export const CheckinGateView: React.FC = () => {
               )}
             </div>
 
-            {/* Quick Test Buttons */}
-            <div className="space-y-2 pt-2">
-              <span className="text-[11px] font-bold text-slate-400 block">
-                {isAr
-                  ? 'أزرار الاختبار السريع (Quick Simulator Triggers):'
-                  : 'Interactive Quick Test Scenarios:'}
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleManualScan('EVQ-2026-TCS-00742')}
-                  className="rounded-xl bg-slate-800 border border-slate-700 p-2 text-center hover:bg-slate-700 transition"
-                >
-                  <span className="block text-[10px] text-emerald-400 font-bold">✓ Scan Valid VIP</span>
-                  <span className="text-[9px] text-slate-400 font-mono">Ahmed Hassan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleManualScan('EVQ-2026-UDC-00311')}
-                  className="rounded-xl bg-slate-800 border border-slate-700 p-2 text-center hover:bg-slate-700 transition"
-                >
-                  <span className="block text-[10px] text-blue-400 font-bold">✓ Scan Regular</span>
-                  <span className="text-[9px] text-slate-400 font-mono">GrEEK Campus</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleManualScan('EVQ-2026-TCS-00742')}
-                  className="rounded-xl bg-slate-800 border border-slate-700 p-2 text-center hover:bg-slate-700 transition"
-                >
-                  <span className="block text-[10px] text-amber-400 font-bold">⚠ Test Anti-Replay</span>
-                  <span className="text-[9px] text-slate-400 font-mono">Scan 2nd Time</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleManualScan('EVQ-FAKE-TOKEN-999')}
-                  className="rounded-xl bg-slate-800 border border-slate-700 p-2 text-center hover:bg-slate-700 transition"
-                >
-                  <span className="block text-[10px] text-red-400 font-bold">✗ Fake Ticket</span>
-                  <span className="text-[9px] text-slate-400 font-mono">Tampered Hash</span>
-                </button>
-              </div>
-            </div>
-
             {/* Manual Code Input Fallback */}
             <form
               onSubmit={(e) => {
