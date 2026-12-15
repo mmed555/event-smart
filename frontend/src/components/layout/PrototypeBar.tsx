@@ -17,7 +17,7 @@ import {
 import clsx from 'clsx';
 
 // تفعيل أو تعطيل شريط النموذج الأولي بناءً على متغير البيئة
-const SHOW_PROTOTYPE_BAR = import.meta.env.VITE_SHOW_PROTOTYPE_BAR !== 'false';
+const SHOW_PROTOTYPE_BAR = import.meta.env.VITE_SHOW_PROTOTYPE_BAR !== 'true';
 
 export const PrototypeBar: React.FC = () => {
   const {
