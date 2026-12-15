@@ -61,9 +61,12 @@ export const EventCommandCenterView: React.FC = () => {
   // Bookings list for this event
   const eventBookings = tickets.filter((t) => t.eventId === currentEvent.id);
 
+  const tiersLocked =
+    currentEvent.status !== 'Draft' && currentEvent.status !== 'Rejected';
+
   // Quick helper to handle tier price/capacity edits
   const handleUpdateTier = (tierId: string, field: string, val: any) => {
-    if (!currentEvent.tiers) return;
+    if (tiersLocked || !currentEvent.tiers) return;
     const updated = currentEvent.tiers.map((t) =>
       t.id === tierId ? { ...t, [field]: val } : t
     );
@@ -71,6 +74,7 @@ export const EventCommandCenterView: React.FC = () => {
   };
 
   const handleAddTier = () => {
+    if (tiersLocked) return;
     const existing = currentEvent.tiers || [];
     const newTier: TicketTier = {
       id: `t_${Date.now()}`,
@@ -84,7 +88,7 @@ export const EventCommandCenterView: React.FC = () => {
   };
 
   const handleRemoveTier = (tierId: string) => {
-    if (!currentEvent.tiers) return;
+    if (tiersLocked || !currentEvent.tiers) return;
     updateEventTiers(
       currentEvent.id,
       currentEvent.tiers.filter((t) => t.id !== tierId)
@@ -231,12 +235,21 @@ export const EventCommandCenterView: React.FC = () => {
             </div>
             <button
               onClick={handleAddTier}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 transition"
+              disabled={tiersLocked}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus className="size-3.5" />
               <span>{isAr ? 'إضافة فئة تذاكر' : 'Add Ticket Tier'}</span>
             </button>
           </div>
+
+          {tiersLocked && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+              {isAr
+                ? 'تعديل أو إضافة فئات التذاكر متاح فقط للفعاليات في حالة مسودة (Draft) أو مرفوضة (Rejected).'
+                : 'Ticket tiers can only be modified while the event is in Draft or Rejected status.'}
+            </div>
+          )}
 
           <div className="divide-y divide-slate-100">
             {(currentEvent.tiers || []).map((t) => (
@@ -265,12 +278,14 @@ export const EventCommandCenterView: React.FC = () => {
                     type="number"
                     min="0"
                     value={t.price}
+                    disabled={tiersLocked}
                     onChange={(e) => handleUpdateTier(t.id, 'price', Number(e.target.value))}
-                    className="w-24 rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-mono font-bold text-slate-800"
+                    className="w-24 rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-mono font-bold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400"
                   />
                   <button
                     onClick={() => handleRemoveTier(t.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 transition"
+                    disabled={tiersLocked}
+                    className="p-1.5 text-slate-400 hover:text-red-600 transition disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -296,11 +311,12 @@ export const EventCommandCenterView: React.FC = () => {
             <button
               onClick={() => {
                 const ag = currentEvent.agenda || [];
+                const baseTime = currentEvent.time?.match(/\d{2}:\d{2}/)?.[0] || '10:00';
                 updateEventAgenda(currentEvent.id, [
                   ...ag,
                   {
                     id: `ag_${Date.now()}`,
-                    time: '02:00 PM',
+                    time: baseTime,
                     title: isAr ? 'جلسة تقنية متقدمة' : 'Deep-Dive Technical Session',
                     speaker: isAr ? 'متحدث ضيف' : 'Guest Speaker',
                   },
@@ -367,7 +383,7 @@ export const EventCommandCenterView: React.FC = () => {
                 updateEventSpeakers(currentEvent.id, [
                   ...spk,
                   {
-                    id: String(spk.length + 1),
+                    id: `spk_${Date.now()}`,
                     name: isAr ? 'د. سارة المنشاوي' : 'Dr. Sarah El-Menshawy',
                     role: isAr ? 'باحثة ذكاء اصطناعي' : 'Lead AI Researcher',
                     company: 'Cairo University',
@@ -416,7 +432,7 @@ export const EventCommandCenterView: React.FC = () => {
                 updateEventSponsors(currentEvent.id, [
                   ...sp,
                   {
-                    id: String(sp.length + 1),
+                    id: `sp_${Date.now()}`,
                     name: 'Vodafone Egypt',
                     tier: 'Platinum',
                     logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=120&q=80',

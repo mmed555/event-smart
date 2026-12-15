@@ -20,6 +20,7 @@ const AR_EXACT_MAP: Array<[RegExp, string]> = [
     'يجب أن يكون وقت الجلسة ضمن نطاق بداية ونهاية الفعالية',
   ],
   [/invalid event date\/time/i, 'تاريخ أو وقت الفعالية غير صالح'],
+  [/cannot be edited in .* status|cannot be modified in .* status/i, 'لا يمكن تعديل هذا القسم بعد نشر الفعالية'],
   [/network error|failed to fetch|err_connection_refused/i, 'تعذر الاتصال بالخادم — تأكد من تشغيل الباك اند'],
 ];
 
