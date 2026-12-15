@@ -62,6 +62,7 @@ import {
 } from "./modules/analytics/analytics.router.js";
 import { aiRouter } from "./modules/ai/ai.router.js";
 import { disputesRouter, adminDisputesRouter } from "./modules/disputes/disputes.router.js";
+import { uploadsRouter, PUBLIC_IMAGES_DIR } from "./modules/uploads/uploads.router.js";
 
 export const app = express();
 
@@ -199,6 +200,9 @@ mountApi("/favorites", favoritesRouter);
 // AI routes
 mountApi("/ai", aiRouter);
 
+// Public image uploads
+mountApi("/uploads", uploadsRouter);
+
 // Disputes routes
 mountApi("/disputes", disputesRouter);
 mountApi("/admin/disputes", adminDisputesRouter);
@@ -226,6 +230,15 @@ const rootRouterStack = (app as any).router?.stack ?? (app as any)._router?.stac
 if (Array.isArray(rootRouterStack) && rootRouterStack.length > 0) {
   rootRouterStack[rootRouterStack.length - 1].__mountPath = "/api/v1";
 }
+
+app.use(
+  "/uploads/images",
+  (_req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static(PUBLIC_IMAGES_DIR, { maxAge: "7d" })
+);
 
 app.use(notFound);
 app.use(errorHandler);
