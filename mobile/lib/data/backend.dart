@@ -145,7 +145,7 @@ Map<String, dynamic> userJson(Map<String, dynamic> me) {
 Map<String, dynamic> eventJson(Map<String, dynamic> e) {
   final hasTypes = e['ticketTypes'] is List || e['tiers'] is List;
   final min = e['minTicketPrice'] ?? e['price'];
-  final avail = e['left'] ?? e['remaining'] ?? e['capacity'];
+  final avail = e['left'] ?? e['remaining'] ?? e['capacity'] ?? 1;
   return {
     ...e,
     if (e['ratingAverage'] != null) 'rating': e['ratingAverage'],
