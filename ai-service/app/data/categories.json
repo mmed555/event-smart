@@ -3,13 +3,13 @@
     "slug": "technology",
     "name": "Technology",
     "name_ar": "تكنولوجيا",
-    "keywords": ["تكنولوجيا", "تقنية", "تقني", "برمجة", "ذكاء اصطناعي", "تك", "tech", "technology", "ai", "software", "coding", "startup", "ستارت اب"]
+    "keywords": ["تكنولوجيا", "تقنية", "تقني", "برمجة", "برمجه", "ذكاء اصطناعي", "تطوير", "هاكاثون", "تك", "tech", "technology", "ai", "software", "coding", "hackathon", "startup", "ستارت اب"]
   },
   {
     "slug": "business",
     "name": "Business",
     "name_ar": "أعمال",
-    "keywords": ["اعمال", "بيزنس", "استثمار", "ريادة", "business", "investment", "entrepreneurship", "networking"]
+    "keywords": ["اعمال", "بيزنس", "استثمار", "ريادة", "ريادة اعمال", "شركات ناشئة", "تسويق", "business", "investment", "entrepreneurship", "networking", "marketing"]
   },
   {
     "slug": "education",
@@ -39,6 +39,6 @@
     "slug": "healthcare",
     "name": "Healthcare",
     "name_ar": "صحة",
-    "keywords": ["صحة", "طبي", "طب", "رعاية صحية", "healthcare", "health", "medical"]
+    "keywords": ["صحة", "صحي", "طبي", "طبية", "رعاية صحية", "مستشفى", "healthcare", "health", "medical"]
   }
 ]

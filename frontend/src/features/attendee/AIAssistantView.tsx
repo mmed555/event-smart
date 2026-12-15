@@ -219,7 +219,9 @@ export const AIAssistantView: React.FC = () => {
                   {t('Budget')}:{' '}
                   {extractedSlots.budgetMax === 0
                     ? t('Free')
-                    : `≤ ${extractedSlots.budgetMax} ${t('EGP')}`}
+                    : language === 'ar'
+                      ? `أقل من ${extractedSlots.budgetMax} ${t('EGP')}`
+                      : `< ${extractedSlots.budgetMax} ${t('EGP')}`}
                 </span>
                 <button
                   type="button"

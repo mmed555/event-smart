@@ -122,7 +122,7 @@ const envSchema = z.object({
     .default(true),
   AI_SERVICE_URL: z.string().url().default("http://localhost:8000/internal/v1"),
   AI_SERVICE_API_KEY: z.string().min(1).default("dev-ai-internal-key-secret"),
-  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(25000),
   AI_BREAKER_FAILURES: z.coerce.number().int().positive().default(5),
   AI_BREAKER_COOLDOWN_MS: z.coerce.number().int().positive().default(30000),
   AI_STUB_MODE_PASSTHROUGH: booleanPreprocess(false),

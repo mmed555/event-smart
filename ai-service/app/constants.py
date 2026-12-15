@@ -13,6 +13,7 @@ DEFAULT_LOCALE = "ar"
 class AiProvider(StrEnum):
     LOCAL = "local"
     EXTERNAL = "external"
+    OPENROUTER = "openrouter"
 
 
 class EventFormat(StrEnum):

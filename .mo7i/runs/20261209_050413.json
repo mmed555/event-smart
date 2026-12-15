@@ -1,0 +1,33 @@
+{
+    "domain":  "planning-architecture",
+    "mode":  "plan-revision",
+    "skillsInstalled":  [
+
+                        ],
+    "phasesExecuted":  [
+                           "1_INTAKE",
+                           "6_TASK_CLASSIFICATION",
+                           "10_PLANNING",
+                           "12_EXECUTION",
+                           "14_KNOWLEDGE",
+                           "16_FINAL_REPORT"
+                       ],
+    "skillsRead":  [
+                       "mo7i",
+                       "poteto-mode"
+                   ],
+    "status":  "PASS",
+    "timestamp":  "2026-12-09T03:04:13.0630362Z",
+    "task":  "Revise integration plan: backend follows frontend + role-scoped AI",
+    "gapReport":  "no gap",
+    "toolsCalled":  [
+                        "Read",
+                        "Write",
+                        "StrReplace",
+                        "Delete",
+                        "Shell"
+                    ],
+    "skillsExcluded":  [
+
+                       ]
+}
