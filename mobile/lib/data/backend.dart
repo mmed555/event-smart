@@ -143,8 +143,9 @@ Map<String, dynamic> userJson(Map<String, dynamic> me) {
 /// An event of `GET /events` / `GET /events/:id` (`ratingAverage`,
 /// `minTicketPrice`, `cancellationReason`).
 Map<String, dynamic> eventJson(Map<String, dynamic> e) {
-  final hasTypes = e['ticketTypes'] is List;
-  final min = e['minTicketPrice'];
+  final hasTypes = e['ticketTypes'] is List || e['tiers'] is List;
+  final min = e['minTicketPrice'] ?? e['price'];
+  final avail = e['left'] ?? e['remaining'] ?? e['capacity'] ?? 1;
   return {
     ...e,
     if (e['ratingAverage'] != null) 'rating': e['ratingAverage'],
@@ -153,7 +154,7 @@ Map<String, dynamic> eventJson(Map<String, dynamic> e) {
     // A list item carries only the lowest price; the card shows "from".
     if (!hasTypes && min != null)
       'ticketTypes': [
-        {'id': 'from', 'name': '', 'price': min, 'capacity': e['capacity'], 'availableQuantity': e['capacity']},
+        {'id': 'from', 'name': '', 'price': min, 'capacity': e['capacity'], 'availableQuantity': avail},
       ],
   };
 }

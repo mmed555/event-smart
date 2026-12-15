@@ -324,7 +324,10 @@ class EventItem {
         null, (min, d) => min == null || d.isBefore(min) ? d : min);
     final lastSlot = agenda.where((a) => a.endsAt != null).map((a) => a.endsAt!).fold<DateTime?>(
         null, (max, d) => max == null || d.isAfter(max) ? d : max);
-    final starts = optDate(j, ['startsAt', 'startAt', 'startDate']) ?? firstSlot ?? DateTime.now();
+    final dateStr = optStr(j, ['date']);
+    final timeStr = optStr(j, ['time']) ?? '09:00';
+    final parsedDateTime = dateStr != null ? DateTime.tryParse('${dateStr}T$timeStr:00') : null;
+    final starts = optDate(j, ['startsAt', 'startAt', 'startDate']) ?? parsedDateTime ?? firstSlot ?? DateTime.now();
     return EventItem(
       id: '${j['id']}',
       title: str(j, ['title']),
@@ -338,7 +341,7 @@ class EventItem {
       venue: venueMap.isNotEmpty ? '${venueMap['name'] ?? ''}' : str(j, ['venue', 'venueName']),
       address: venueMap.isNotEmpty ? venueMap['address'] as String? : optStr(j, ['address']),
       startsAt: starts,
-      endsAt: optDate(j, ['endsAt', 'endAt', 'endDate']) ?? lastSlot ?? starts,
+      endsAt: optDate(j, ['endsAt', 'endAt', 'endDate']) ?? lastSlot ?? starts.add(const Duration(hours: 3)),
       format: apiState(pick(j, ['format']), 'IN_PERSON'),
       description: str(j, ['description']),
       descriptionAr: optStr(j, ['descriptionAr']),
