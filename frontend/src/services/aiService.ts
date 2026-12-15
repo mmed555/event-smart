@@ -23,7 +23,11 @@ export const aiService = {
    */
   async sendMessage(payload: AIChatRequestPayload): Promise<AIChatResponsePayload> {
     try {
-      const response = await apiClient.post<ApiResponse<AIChatResponsePayload>>('/ai/chat', payload);
+      const response = await apiClient.post<ApiResponse<AIChatResponsePayload>>(
+        '/ai/chat',
+        payload,
+        { timeout: 30000 }
+      );
       if (response.data.success && response.data.data) {
         return response.data.data;
       }

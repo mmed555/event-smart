@@ -177,3 +177,110 @@ def test_platform_faq_questions_answer_directly(client):
     assert res["is_complete"] is True
 
 
+def test_current_slots_prevents_stale_history_resurrection(client):
+    res = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_chip_remove",
+            "message": "عايز مؤتمر تكنولوجيا أونلاين",
+            "history": [
+                {"sender": "USER", "text": "فعاليات في الإسكندرية"},
+                {"sender": "ASSISTANT", "text": "تمام"},
+            ],
+            "current_slots": {},
+            "locale": "ar",
+        },
+    ).json()["data"]
+    assert res["extracted_slots"]["category"] == "Technology"
+    assert res["extracted_slots"]["format"] == EventFormat.ONLINE
+    assert res["extracted_slots"]["location"] is None
+
+
+def test_role_assistants_are_flexible_with_accurate_stats(client):
+    org_stats = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_org_stats",
+            "message": "ملخص الإحصائيات والمبيعات ونسبة الحضور",
+            "history": [],
+            "locale": "ar",
+            "user_role": "ORGANIZER",
+            "role_context": {
+                "totalEvents": 3,
+                "publishedEvents": 2,
+                "pendingEvents": 1,
+                "ticketsSold": 40,
+                "checkedInTickets": 30,
+                "attendanceRate": 75,
+                "totalRevenue": 12000,
+                "openRfqs": 2,
+                "eventBreakdown": [
+                    {"title": "Cairo Tech", "capacity": 100, "ticketsSold": 40, "revenue": 12000}
+                ],
+            },
+        },
+    ).json()["data"]
+    assert "75%" in org_stats["reply_text"]
+    assert "12,000" in org_stats["reply_text"]
+    assert "Cairo Tech" in org_stats["reply_text"]
+
+    vendor_rfqs = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_ven_rfq",
+            "message": "عندي كام RFQ متاح؟",
+            "history": [],
+            "locale": "ar",
+            "user_role": "VENDOR",
+            "role_context": {
+                "companyName": "Delta AV",
+                "kycStatus": "VERIFIED",
+                "openRfqs": 4,
+                "submittedQuotations": 2,
+                "pendingQuotations": 1,
+                "acceptedQuotations": 1,
+                "recentOpenRfqs": [{"id": 9, "title": "PA Sound System", "estimatedBudget": 5000}],
+            },
+        },
+    ).json()["data"]
+    assert "4" in vendor_rfqs["reply_text"]
+    assert "PA Sound System" in vendor_rfqs["reply_text"]
+
+    admin_pending = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_adm_pending",
+            "message": "إيه الطلبات المعلقة؟",
+            "history": [],
+            "locale": "ar",
+            "user_role": "ADMIN",
+            "role_context": {
+                "pendingEvents": 2,
+                "pendingEventTitles": ["AI Expo"],
+                "pendingKyc": 1,
+                "pendingKycCompanies": ["Nile Stage Co"],
+                "openDisputes": 1,
+            },
+        },
+    ).json()["data"]
+    assert "AI Expo" in admin_pending["reply_text"]
+    assert "Nile Stage Co" in admin_pending["reply_text"]
+
+    attendee_stats = client.post(
+        "/internal/v1/nlp/chat",
+        json={
+            "session_id": "sess_att_stats",
+            "message": "إحصائياتي وحجوزاتي",
+            "history": [],
+            "locale": "ar",
+            "user_role": "ATTENDEE",
+            "role_context": {
+                "confirmedBookings": 2,
+                "activeTickets": 3,
+                "totalSpent": 750,
+                "upcomingEventTitles": ["Cairo Tech Summit"],
+            },
+        },
+    ).json()["data"]
+    assert "750" in attendee_stats["reply_text"]
+    assert "Cairo Tech Summit" in attendee_stats["reply_text"]

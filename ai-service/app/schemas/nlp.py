@@ -67,6 +67,7 @@ class QueryFilters(BaseModel):
 
 class ChatResponseData(BaseModel):
     is_complete: bool
+    is_search: bool = True
     missing_slots: list[str] = Field(default_factory=list)
     extracted_slots: ExtractedSlots
     reply_text: str

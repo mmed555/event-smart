@@ -47,6 +47,7 @@ export const fastapiNlpDataSchema = z.object({
     .passthrough()
     .optional(),
   is_complete: z.boolean().optional(),
+  is_search: z.boolean().optional(),
   missing_slots: z.array(z.string()).optional(),
   suggested_action: z.record(z.string(), z.unknown()).nullable().optional(),
 });
@@ -77,7 +78,7 @@ export function toFastapiChatRequest(
       sender: m.sender === "assistant" ? "ASSISTANT" : "USER",
       text: m.text,
     })),
-    ...(Object.keys(slotsPayload).length > 0 ? { current_slots: slotsPayload } : {}),
+    ...(payload.currentSlots !== undefined ? { current_slots: slotsPayload } : {}),
     ...(userRole ? { user_role: userRole } : {}),
     ...(payload.roleContext ? { role_context: payload.roleContext } : {}),
   };
@@ -125,7 +126,7 @@ export function mapFastapiNlpToInternal(
   return {
     reply: data.reply_text,
     slots,
-    intent: data.is_complete === false ? "SEARCH" : "SEARCH",
+    intent: data.is_search === false ? "SMALLTALK" : "SEARCH",
     ...(data.suggested_action ? { suggestedAction: data.suggested_action } : {}),
   };
 }
