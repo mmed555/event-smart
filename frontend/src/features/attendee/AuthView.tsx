@@ -111,7 +111,7 @@ const PUBLIC_REGISTRATION_ROLES: { role: Role; labelAr: string; labelEn: string;
 
 export const AuthView: React.FC = () => {
   const { go, showToast, isLoading, login } = useApp();
-  const { t, language } = useI18n();
+  const { language } = useI18n();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [selectedRole, setSelectedRole] = useState<Role>('attendee');
@@ -121,21 +121,6 @@ export const AuthView: React.FC = () => {
   const [orgName, setOrgName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  const fillDemoData = (targetRole: Role = 'attendee') => {
-    const demo = DEMO_ACCOUNTS[targetRole];
-    setMode('signin');
-    setEmail(demo.email);
-    setPassword(demo.password);
-    setName(demo.name);
-    setSelectedRole(targetRole);
-    showToast(
-      language === 'ar'
-        ? `تم ملء بيانات حساب التجربة (${t(targetRole === 'attendee' ? 'Attendee' : targetRole === 'organizer' ? 'Organizer' : targetRole === 'vendor' ? 'Vendor' : 'Super Admin')})`
-        : `Autofilled demo credentials for ${targetRole}`,
-      'info'
-    );
-  };
 
   const finishSignedIn = (user: UserProfile) => {
     login(user);
@@ -498,34 +483,6 @@ export const AuthView: React.FC = () => {
                 <span>LinkedIn</span>
               </button>
             </div>
-          </div>
-
-          {/* Quick Demo Autofill Shortcuts */}
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-bold text-slate-400 me-1">
-              {language === 'ar' ? 'تجربة سريعة:' : 'Demo Fill:'}
-            </span>
-            <button
-              type="button"
-              onClick={() => fillDemoData('attendee')}
-              className="text-[10px] font-semibold text-slate-600 hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50/70 px-2 py-1 rounded-md border border-slate-200 transition-colors"
-            >
-              {language === 'ar' ? 'حاضر' : 'Attendee'}
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemoData('organizer')}
-              className="text-[10px] font-semibold text-slate-600 hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50/70 px-2 py-1 rounded-md border border-slate-200 transition-colors"
-            >
-              {language === 'ar' ? 'منظم' : 'Organizer'}
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemoData('vendor')}
-              className="text-[10px] font-semibold text-slate-600 hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50/70 px-2 py-1 rounded-md border border-slate-200 transition-colors"
-            >
-              {language === 'ar' ? 'مورّد' : 'Vendor'}
-            </button>
           </div>
 
           {/* Destination Banner */}
