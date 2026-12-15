@@ -362,7 +362,7 @@ export class AiService {
           },
         }),
         prisma.serviceOrder.findMany({
-          where: { contract: { quotation: { serviceRequest: { organizerId: userId } } } },
+          where: { contract: { quotation: { request: { organizerId: userId } } } },
           take: 5,
           orderBy: { createdAt: "desc" },
           select: {
@@ -372,7 +372,7 @@ export class AiService {
               select: {
                 quotation: {
                   select: {
-                    totalPrice: true,
+                    proposedPrice: true,
                     company: { select: { companyName: true } },
                   },
                 },
@@ -414,7 +414,7 @@ export class AiService {
         recentOrders: recentOrdersRaw.map((o) => ({
           id: o.id,
           status: o.status,
-          agreedPrice: Number(o.contract.quotation.totalPrice),
+          agreedPrice: Number(o.contract.quotation.proposedPrice),
           vendorName: o.contract.quotation.company.companyName,
         })),
       };
