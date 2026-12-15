@@ -1884,15 +1884,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const status: 'ADMIT' | 'DUPLICATE' | 'INVALID' =
         result.code === 'ADMIT' ? 'ADMIT' : result.code === 'DUPLICATE' ? 'DUPLICATE' : 'INVALID';
 
+      const invalidReasonLabels: Record<
+        string,
+        { attendeeLabel: string; tierLabel: string; toastMessage: string }
+      > = {
+        NOT_OPEN_YET: {
+          attendeeLabel: 'بوابة الدخول لم تفتح بعد',
+          tierLabel: 'لم يفتح بعد',
+          toastMessage: 'بوابة الدخول لم تفتح بعد لهذا الحدث.',
+        },
+        EXPIRED: {
+          attendeeLabel: 'تذكرة منتهية الصلاحية',
+          tierLabel: 'منتهية',
+          toastMessage: 'انتهت صلاحية التذكرة لأن الفعالية قد انتهت.',
+        },
+        CANCELLED: {
+          attendeeLabel: 'تذكرة ملغاة',
+          tierLabel: 'ملغاة',
+          toastMessage: 'هذه التذكرة ملغاة ولا يمكن الدخول بها.',
+        },
+        NOT_YOUR_EVENT: {
+          attendeeLabel: 'تذكرة لفعالية أخرى',
+          tierLabel: 'فعالية أخرى',
+          toastMessage: 'هذه التذكرة تخص فعالية منظم آخر.',
+        },
+      };
+      const reasonMeta =
+        (result.reason && invalidReasonLabels[result.reason]) ||
+        (result.code === 'REVOKED' ? invalidReasonLabels.CANCELLED : undefined);
+
       const scanRecord: GateScanRecord = {
         id: `scan_${Date.now()}`,
         ticketId: result.ticket?.qrToken || cleanCode || 'UNKNOWN-HASH',
         attendeeName:
           result.attendeeName ||
           result.ticket?.attendeeName ||
-          (status === 'INVALID' ? 'غير معروف (تذكرة غير مسجلة)' : 'Attendee'),
+          (status === 'INVALID'
+            ? reasonMeta?.attendeeLabel || 'غير معروف (تذكرة غير مسجلة)'
+            : 'Attendee'),
         eventTitle: result.ticket?.eventTitle || 'Gate Scan',
-        tier: result.ticket?.tierName || (status === 'INVALID' ? 'غير صالحة' : ''),
+        tier:
+          result.ticket?.tierName ||
+          (status === 'INVALID' ? reasonMeta?.tierLabel || 'غير صالحة' : ''),
         timestamp: nowTime,
         status,
         ...(status !== 'ADMIT'
@@ -1917,7 +1950,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { status: 'DUPLICATE', reason: result.message || result.reason };
       }
 
-      showToast('تذكرة غير صالحة! تم رفض الدخول.', 'err');
+      showToast(reasonMeta?.toastMessage || 'تذكرة غير صالحة! تم رفض الدخول.', 'err');
       return { status: 'INVALID', reason: result.message || result.reason };
     } catch (error) {
       showToast(getTicketsApiErrorMessage(error, 'Check-in failed'), 'err');
