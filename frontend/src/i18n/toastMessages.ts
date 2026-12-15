@@ -13,6 +13,13 @@ const AR_EXACT_MAP: Array<[RegExp, string]> = [
   [/gate is paused/i, 'البوابة متوقفة مؤقتاً عن استقبال الحضور'],
   [/authentication token required|invalid or expired token|unauthorized/i, 'يرجى تسجيل الدخول أولاً للمتابعة'],
   [/event not found/i, 'الفعالية غير موجودة'],
+  [/startAt must be in the future/i, 'يجب أن يكون تاريخ بداية الفعالية في المستقبل'],
+  [/endAt must be after startAt/i, 'يجب أن يكون وقت نهاية الفعالية بعد وقت البداية'],
+  [
+    /schedule session must fall within event startAt and endAt/i,
+    'يجب أن يكون وقت الجلسة ضمن نطاق بداية ونهاية الفعالية',
+  ],
+  [/invalid event date\/time/i, 'تاريخ أو وقت الفعالية غير صالح'],
   [/network error|failed to fetch|err_connection_refused/i, 'تعذر الاتصال بالخادم — تأكد من تشغيل الباك اند'],
 ];
 
