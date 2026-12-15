@@ -70,8 +70,10 @@ export const CreateEventWizardView: React.FC = () => {
   const [address, setAddress] = useState<string>(SEEDED_VENUES[0].address);
   const [city, setCity] = useState<string>(SEEDED_VENUES[0].city);
 
-  // Step 3: Dates & Times — HH:MM start for createParser
-  const [date, setDate] = useState<string>('2026-08-15');
+  // Step 3: Dates & Times — HH:MM start for createParser (default 14 days ahead)
+  const [date, setDate] = useState<string>(() =>
+    new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
   const [time, setTime] = useState<string>('09:00');
   const [capacity, setCapacity] = useState<number>(800);
 
@@ -99,7 +101,7 @@ export const CreateEventWizardView: React.FC = () => {
   const [agenda, setAgenda] = useState<AgendaItem[]>([
     { id: 'ag-1', time: '09:00 AM', title: 'التسجيل واستقبال الحضور والقهوة الصباحية', speaker: 'فريق التنظيم' },
     { id: 'ag-2', time: '10:00 AM', title: 'الكلمة الافتتاحية: مستقبل وكلاء الذكاء الاصطناعي', speaker: 'د. كريم فاروق' },
-    { id: 'ag-3', time: '11:30 AM', title: 'جلسة حوارية: البنية التحتية للحوسبة السحابية في مصر', speaker: 'نخبة من الخبراء' },
+    { id: 'ag-3', time: '11:00 AM', title: 'جلسة حوارية: البنية التحتية للحوسبة السحابية في مصر', speaker: 'نخبة من الخبراء' },
   ]);
 
   const handleAddTier = () => {
