@@ -159,6 +159,7 @@ interface AppContextType {
   tickets: DigitalTicket[];
   notifications: NotificationItem[];
   toast: ToastState | null;
+  dismissToast: () => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
   toggleLoading: () => void;
@@ -559,6 +560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const showToast = (message: string, tone: 'ok' | 'err' | 'info' = 'ok') => {
     setToast({ message, tone });
   };
+  const dismissToast = () => setToast(null);
 
   useEffect(() => {
     if (toast) {
@@ -2474,6 +2476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tickets,
         notifications,
         toast,
+        dismissToast,
         isLoading,
         setIsLoading,
         toggleLoading,

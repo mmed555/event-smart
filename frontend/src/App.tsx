@@ -82,11 +82,14 @@ const TermsPrivacyView = React.lazy(() =>
 );
 
 // Icons for toast
-import { CheckCircle2, AlertCircle, Info, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Info, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
+import { useI18n } from './i18n';
+import { localizeToastMessage } from './i18n/toastMessages';
 
 export const App: React.FC = () => {
-  const { screen, toast, go } = useApp();
+  const { screen, toast, dismissToast, go } = useApp();
+  const { language, dir } = useI18n();
   const location = useLocation();
 
   const isAuthScreen = [
@@ -158,23 +161,49 @@ export const App: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={clsx(
-            'anim-toast fixed left-1/2 top-20 z-50 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-xl',
-            toast.tone === 'err'
-              ? 'bg-red-600'
-              : toast.tone === 'info'
-              ? 'bg-slate-900'
-              : 'bg-emerald-600'
-          )}
+          dir={dir}
+          className="fixed top-24 inset-x-0 z-[80] flex justify-center px-4 pointer-events-none"
         >
-          {toast.tone === 'err' ? (
-            <AlertCircle className="size-4 shrink-0" />
-          ) : toast.tone === 'info' ? (
-            <Info className="size-4 shrink-0" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0" />
-          )}
-          <span>{toast.message}</span>
+          <div
+            className={clsx(
+              'anim-toast pointer-events-auto w-full max-w-md rounded-2xl border bg-white px-4 py-3 shadow-xl flex items-center gap-3',
+              toast.tone === 'err'
+                ? 'border-red-200 text-red-950'
+                : toast.tone === 'info'
+                  ? 'border-slate-200 text-slate-900'
+                  : 'border-emerald-200 text-emerald-950'
+            )}
+          >
+            <span
+              className={clsx(
+                'flex size-8 shrink-0 items-center justify-center rounded-xl',
+                toast.tone === 'err'
+                  ? 'bg-red-100 text-red-600'
+                  : toast.tone === 'info'
+                    ? 'bg-indigo-100 text-indigo-600'
+                    : 'bg-emerald-100 text-emerald-600'
+              )}
+            >
+              {toast.tone === 'err' ? (
+                <AlertCircle className="size-4" />
+              ) : toast.tone === 'info' ? (
+                <Info className="size-4" />
+              ) : (
+                <CheckCircle2 className="size-4" />
+              )}
+            </span>
+            <p className="flex-1 text-xs sm:text-sm font-semibold leading-snug">
+              {localizeToastMessage(toast.message, language)}
+            </p>
+            <button
+              type="button"
+              onClick={dismissToast}
+              aria-label={language === 'ar' ? 'إغلاق الإشعار' : 'Dismiss notification'}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
       )}
 

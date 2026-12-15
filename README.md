@@ -566,6 +566,33 @@ With MySQL, the backend, FastAPI, and the frontend running:
 
 The checklist and the 2026-12-13 recorded run are in [`docs/INTEGRATION-SMOKE.md`](./docs/INTEGRATION-SMOKE.md).
 
+### 6. Local Demo Accounts (Development Only)
+
+> [!NOTE]
+> These credentials are for **local development / seeded demo databases only** (`npm run demo:reset`). Never use them in production.
+
+#### Full Demo Dataset (`cd backend && npm run demo:reset` → `smartevent_demo`)
+- **Password for all accounts:** `Demo12345!`
+
+| Role | Email | Password | Notes |
+|---|---|---|---|
+| **Attendee (الحاضر)** | `sara.mansour@demo.smartevent.local` | `Demo12345!` | Confirmed ticket, favorites, waitlist, AI chat history |
+| **Organizer (المنظّم)** | `demo.organizer1@demo.smartevent.local` | `Demo12345!` | Owns active event, published event, and open RFQ |
+| **Vendor (المورّد — Verified)** | `vendor.audio@demo.smartevent.local` | `Demo12345!` | Verified KYC company with catalog & quotations |
+| **Super Admin (السوبر أدمن)** | `admin@smartevent.com` | `Demo12345!` | Full governance, KYC queue, event approvals, analytics |
+
+*(See [`docs/backend/demo-accounts.md`](./docs/backend/demo-accounts.md) for additional seeded organizers, pending/rejected KYC vendors, and 25 test attendees.)*
+
+#### Integration Smoke Dataset ([`docs/INTEGRATION-SMOKE.md`](./docs/INTEGRATION-SMOKE.md))
+- **Password for all accounts:** `DemoPass2026!`
+
+| Role | Email | Password |
+|---|---|---|
+| **Attendee** | `ahmed@attendee.eg` | `DemoPass2026!` |
+| **Organizer** | `mona@techevents.eg` | `DemoPass2026!` |
+| **Vendor** | `karim@soundwave.eg` | `DemoPass2026!` |
+| **Super Admin** | `admin@eviq.eg` | `DemoPass2026!` |
+
 ---
 
 ## 20. Development & Contribution Standards
