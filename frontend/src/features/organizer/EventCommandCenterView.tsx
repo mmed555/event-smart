@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n';
+import { IS_MOCK_FALLBACK } from '../../services/apiClient';
 import { TicketTier } from '../../types';
 import {
   Calendar,
@@ -28,6 +29,7 @@ export const EventCommandCenterView: React.FC = () => {
     updateEventAgenda,
     updateEventSpeakers,
     updateEventSponsors,
+    refreshOrganizerEvents,
     setActiveOrganizerTab,
     tickets,
   } = useApp();
@@ -37,6 +39,19 @@ export const EventCommandCenterView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     'overview' | 'tiers' | 'agenda' | 'speakers' | 'sponsors' | 'bookings'
   >('overview');
+
+  useEffect(() => {
+    if (IS_MOCK_FALLBACK || !selectedCommandCenterEventId) return;
+    const existing = organizerEvents.find((e) => e.id === selectedCommandCenterEventId);
+    if (
+      existing &&
+      existing.speakers === undefined &&
+      existing.sponsors === undefined &&
+      existing.agenda === undefined
+    ) {
+      void refreshOrganizerEvents(selectedCommandCenterEventId);
+    }
+  }, [selectedCommandCenterEventId]);
 
   const currentEvent =
     organizerEvents.find((e) => e.id === selectedCommandCenterEventId) ||
